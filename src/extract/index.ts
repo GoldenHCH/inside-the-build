@@ -1,14 +1,19 @@
 import type { SessionRef } from "../sessions/types.js";
 import { extractClaudeSession } from "./claude.js";
 import { extractCodexSession } from "./codex.js";
-import type { ExtractEvent, ExtractSummary, SessionExtract } from "./types.js";
+import type { ExtractionOutcome, ExtractSummary, SessionExtract } from "./types.js";
 
 export { extractClaudeSession } from "./claude.js";
 export { extractCodexSession } from "./codex.js";
-export type { ExtractEvent, ExtractSummary, SessionExtract } from "./types.js";
+export type {
+  ExtractEvent,
+  ExtractionOutcome,
+  ExtractSummary,
+  SessionExtract,
+} from "./types.js";
 
 /** Dispatch to the right extractor for whichever tool produced this session. */
-export function extractSession(session: SessionRef): ExtractEvent[] {
+export function extractSession(session: SessionRef): ExtractionOutcome {
   return session.tool === "claude-code"
     ? extractClaudeSession(session)
     : extractCodexSession(session);
@@ -23,12 +28,12 @@ export function extractSession(session: SessionRef): ExtractEvent[] {
  */
 export function extractSessions(sessions: SessionRef[]): ExtractSummary {
   const perSession: SessionExtract[] = sessions.map((session) => {
-    const events = extractSession(session);
+    const { events, recordCount } = extractSession(session);
     const extractBytes = events.reduce(
       (n, e) => n + byteLength(e.text) + byteLength(e.toolName),
       0,
     );
-    return { session, events, rawBytes: session.sizeBytes, extractBytes };
+    return { session, events, rawBytes: session.sizeBytes, extractBytes, recordCount };
   });
 
   const totalRawBytes = perSession.reduce((n, s) => n + s.rawBytes, 0);

@@ -1,6 +1,6 @@
 import { nonEmptyString, readAllRecords } from "../sessions/jsonl.js";
 import type { SessionRef } from "../sessions/types.js";
-import type { ExtractEvent } from "./types.js";
+import type { ExtractEvent, ExtractionOutcome } from "./types.js";
 
 /**
  * Extract signal from a Claude Code session.
@@ -36,7 +36,7 @@ import type { ExtractEvent } from "./types.js";
  * `kind === "human"` passes. A denylist of known-bad kinds would silently miss whatever
  * non-human kind gets introduced next.
  */
-export function extractClaudeSession(session: SessionRef): ExtractEvent[] {
+export function extractClaudeSession(session: SessionRef): ExtractionOutcome {
   const records = readAllRecords(session.file);
   const events: ExtractEvent[] = [];
 
@@ -85,7 +85,7 @@ export function extractClaudeSession(session: SessionRef): ExtractEvent[] {
     }
   });
 
-  return events;
+  return { events, recordCount: records.length };
 }
 
 /** Is this `type:user` record something the candidate actually typed? */

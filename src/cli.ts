@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 import path from "node:path";
 import { formatEvent, renderArtifactPrompt } from "./artifact/render.js";
+import { describeError, detectUnparseableSessions } from "./errors.js";
 import { extractSessions } from "./extract/index.js";
 import { findSessions } from "./sessions/index.js";
 import type { SessionRef } from "./sessions/types.js";
@@ -35,7 +36,9 @@ function main(): number {
       printSessionList(result.error.sessions, console.error);
       console.error("");
     }
-    console.error(`  ${result.error.detail.trim()}`);
+    // Same describeError() the real MCP server uses — this debug view should show
+    // exactly what a candidate would see, not the raw mechanical detail underneath.
+    console.error(`  ${describeError(result.error)}`);
     return 1;
   }
 
@@ -43,9 +46,19 @@ function main(): number {
 
   // --prompt shows exactly what the MCP tool would hand the writing agent — the real
   // artifact of T6 — and nothing else, since wrapping it in the usual summary would
-  // bury the thing being checked.
+  // bury the thing being checked. Mirrors the real tool's contract exactly, including
+  // the UnparseableSessions hard-stop, rather than a debug-only softened version.
   if (showPrompt) {
-    const rendered = renderArtifactPrompt(extractSessions(sessions));
+    const promptExtraction = extractSessions(sessions);
+    const unparseable = detectUnparseableSessions(promptExtraction);
+    if (unparseable.length > 0) {
+      const message = describeError({ kind: "UnparseableSessions", sessions: unparseable });
+      if (json) console.log(JSON.stringify({ ok: false, error: message }, null, 2));
+      else console.error(message);
+      return 1;
+    }
+
+    const rendered = renderArtifactPrompt(promptExtraction);
     console.log(json ? JSON.stringify({ prompt: rendered }, null, 2) : rendered);
     return 0;
   }
@@ -105,6 +118,13 @@ function main(): number {
         `${(extraction.totalRawBytes / 1024 / 1024).toFixed(1)} MB raw ` +
         `(${(extraction.ratio * 100).toFixed(2)}%)`,
     );
+
+    const unparseable = detectUnparseableSessions(extraction);
+    if (unparseable.length > 0) {
+      console.log("");
+      console.log(`⚠ ${describeError({ kind: "UnparseableSessions", sessions: unparseable })}`);
+    }
+
     for (const s of extraction.sessions) {
       if (s.events.length === 0) continue;
       console.log("");

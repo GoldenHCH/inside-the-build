@@ -1,6 +1,6 @@
 import { nonEmptyString, readAllRecords } from "../sessions/jsonl.js";
 import type { SessionRef } from "../sessions/types.js";
-import type { ExtractEvent } from "./types.js";
+import type { ExtractEvent, ExtractionOutcome } from "./types.js";
 
 /**
  * Extract signal from a Codex session.
@@ -31,7 +31,7 @@ import type { ExtractEvent } from "./types.js";
  * id-suffixed key and finding nothing beyond `call_id` (which pairs a call to its own
  * output, not turns to each other). Codex sessions are a flat, file-ordered sequence.
  */
-export function extractCodexSession(session: SessionRef): ExtractEvent[] {
+export function extractCodexSession(session: SessionRef): ExtractionOutcome {
   const records = readAllRecords(session.file);
   const events: ExtractEvent[] = [];
 
@@ -70,7 +70,7 @@ export function extractCodexSession(session: SessionRef): ExtractEvent[] {
     // conversation content. Skip.
   });
 
-  return events;
+  return { events, recordCount: records.length };
 }
 
 /**

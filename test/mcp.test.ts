@@ -199,6 +199,9 @@ describe("MCP server — submit_takehome (real protocol, InMemoryTransport)", ()
 
     expect(result.isError).toBe(true);
     const content = result.content as Array<{ type: string; text: string }>;
-    expect(content[0]?.text).toContain("NotAGitRepo");
+    // T7: candidate-facing text, not the raw internal error kind or git stderr.
+    expect(content[0]?.text).toContain("isn't a git repository");
+    expect(content[0]?.text).not.toContain("NotAGitRepo");
+    expect(content[0]?.text).not.toContain("fatal:");
   });
 });

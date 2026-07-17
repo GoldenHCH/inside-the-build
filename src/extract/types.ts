@@ -35,12 +35,29 @@ export interface ExtractEvent {
   parentUuid?: string | null;
 }
 
+/** What a per-tool extractor (`extractClaudeSession`/`extractCodexSession`) returns. */
+export interface ExtractionOutcome {
+  events: ExtractEvent[];
+  /** `readAllRecords(file).length` — see `SessionExtract.recordCount`. */
+  recordCount: number;
+}
+
 export interface SessionExtract {
   session: SessionRef;
   events: ExtractEvent[];
   rawBytes: number;
   /** Sum of the utf8 byte length of every event's `text`/`toolName`. */
   extractBytes: number;
+  /**
+   * Raw parsed records from the session file, BEFORE content filtering (isMeta/origin/
+   * thinking/tool-result exclusions etc.) — i.e. `readAllRecords(file).length`, not
+   * `events.length`. Zero here despite non-trivial `rawBytes` means the file couldn't
+   * be parsed as JSONL at all (format drift); zero `events` with a healthy
+   * `recordCount` just means nothing in a well-formed file happened to be extractable
+   * signal, which is legitimate. The two are different failure classes — see
+   * `src/errors.ts`'s `detectUnparseableSessions`.
+   */
+  recordCount: number;
 }
 
 export interface ExtractSummary {

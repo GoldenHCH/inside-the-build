@@ -5,6 +5,7 @@ import path from "node:path";
 import { extractClaudeSession } from "../src/extract/claude.js";
 import { extractCodexSession } from "../src/extract/codex.js";
 import { extractSessions } from "../src/extract/index.js";
+import { detectUnparseableSessions } from "../src/errors.js";
 import type { SessionRef } from "../src/sessions/types.js";
 import { makeTmpDir, writeJsonlFile } from "./fixtures.js";
 
@@ -45,7 +46,7 @@ describe("extractClaudeSession", () => {
     const file = writeJsonlFile(tmp, "cc-1.jsonl", [
       { type: "user", message: { role: "user", content: "add a null check" }, uuid: "u1" },
     ]);
-    const events = extractClaudeSession(claudeSessionRef(file));
+    const { events } = extractClaudeSession(claudeSessionRef(file));
     expect(events).toEqual([
       expect.objectContaining({ kind: "prompt", text: "add a null check" }),
     ]);
@@ -58,7 +59,7 @@ describe("extractClaudeSession", () => {
         message: { role: "user", content: [{ type: "text", text: "try the other approach" }] },
       },
     ]);
-    const events = extractClaudeSession(claudeSessionRef(file));
+    const { events } = extractClaudeSession(claudeSessionRef(file));
     expect(events.map((e) => e.text)).toEqual(["try the other approach"]);
   });
 
@@ -74,14 +75,14 @@ describe("extractClaudeSession", () => {
         },
       },
     ]);
-    expect(extractClaudeSession(claudeSessionRef(file))).toEqual([]);
+    expect(extractClaudeSession(claudeSessionRef(file)).events).toEqual([]);
   });
 
   test("isMeta user records are excluded even when they carry text", () => {
     const file = writeJsonlFile(tmp, "cc-4.jsonl", [
       { type: "user", isMeta: true, message: { role: "user", content: "<system-reminder>...</system-reminder>" } },
     ]);
-    expect(extractClaudeSession(claudeSessionRef(file))).toEqual([]);
+    expect(extractClaudeSession(claudeSessionRef(file)).events).toEqual([]);
   });
 
   test("origin.kind:task-notification is excluded even though it's plain-string content", () => {
@@ -95,14 +96,14 @@ describe("extractClaudeSession", () => {
         message: { role: "user", content: "<task-notification>\n<task-id>abc</task-id>\n</task-notification>" },
       },
     ]);
-    expect(extractClaudeSession(claudeSessionRef(file))).toEqual([]);
+    expect(extractClaudeSession(claudeSessionRef(file)).events).toEqual([]);
   });
 
   test("origin.kind:human is a genuine prompt", () => {
     const file = writeJsonlFile(tmp, "cc-10.jsonl", [
       { type: "user", origin: { kind: "human" }, message: { role: "user", content: "fix the off-by-one" } },
     ]);
-    const events = extractClaudeSession(claudeSessionRef(file));
+    const { events } = extractClaudeSession(claudeSessionRef(file));
     expect(events.map((e) => e.text)).toEqual(["fix the off-by-one"]);
   });
 
@@ -110,7 +111,7 @@ describe("extractClaudeSession", () => {
     const file = writeJsonlFile(tmp, "cc-11.jsonl", [
       { type: "user", message: { role: "user", content: "add a test for this" } },
     ]);
-    const events = extractClaudeSession(claudeSessionRef(file));
+    const { events } = extractClaudeSession(claudeSessionRef(file));
     expect(events.map((e) => e.text)).toEqual(["add a test for this"]);
   });
 
@@ -128,7 +129,7 @@ describe("extractClaudeSession", () => {
         },
       },
     ]);
-    const events = extractClaudeSession(claudeSessionRef(file));
+    const { events } = extractClaudeSession(claudeSessionRef(file));
     expect(events).toEqual([
       expect.objectContaining({ kind: "assistant_text", text: "I'll check the auth middleware first." }),
       expect.objectContaining({ kind: "tool_use", toolName: "Bash" }),
@@ -145,7 +146,7 @@ describe("extractClaudeSession", () => {
         message: { role: "assistant", content: [{ type: "text", text: "ok" }] },
       },
     ]);
-    const [event] = extractClaudeSession(claudeSessionRef(file));
+    const [event] = extractClaudeSession(claudeSessionRef(file)).events;
     expect(event?.uuid).toBe("child-uuid");
     expect(event?.parentUuid).toBe("parent-uuid");
     expect(event?.timestamp).toBe("2026-07-16T12:00:00.000Z");
@@ -158,7 +159,7 @@ describe("extractClaudeSession", () => {
       message: { role: "assistant", content: [{ type: "text", text: "still here" }] },
     });
     writeFileSync(file, `{not valid json\n${good}\n`);
-    const events = extractClaudeSession(claudeSessionRef(file));
+    const { events } = extractClaudeSession(claudeSessionRef(file));
     expect(events.map((e) => e.text)).toEqual(["still here"]);
   });
 
@@ -179,13 +180,35 @@ describe("extractClaudeSession", () => {
         message: { role: "user", content: "No, that's wrong — use approach B instead." },
       },
     ]);
-    const events = extractClaudeSession(claudeSessionRef(file));
+    const { events } = extractClaudeSession(claudeSessionRef(file));
     expect(events.map((e) => ({ kind: e.kind, text: e.text }))).toEqual([
       { kind: "assistant_text", text: "I'll use approach A for the auth check." },
       { kind: "prompt", text: "No, that's wrong — use approach B instead." },
     ]);
     // In file order, so a reader sees the reply immediately before the correction to it.
     expect(events[0]?.seq).toBeLessThan(events[1]?.seq ?? Infinity);
+  });
+
+  test("recordCount is the raw parsed count, independent of how many events were extracted", () => {
+    // 4 raw records (summary, queue-operation, user, assistant) but only 1 extracted
+    // event (the user prompt) once thinking/lifecycle/metadata records are filtered.
+    const file = writeJsonlFile(tmp, "cc-12.jsonl", [
+      { type: "summary", sessionId: "x" },
+      { type: "queue-operation", sessionId: "x" },
+      { type: "user", message: { role: "user", content: "hello" } },
+      { type: "assistant", message: { role: "assistant", content: [{ type: "thinking", thinking: "..." }] } },
+    ]);
+    const outcome = extractClaudeSession(claudeSessionRef(file));
+    expect(outcome.recordCount).toBe(4);
+    expect(outcome.events.length).toBe(1);
+  });
+
+  test("recordCount is 0 when every line is malformed — the format-drift signal", () => {
+    const file = path.join(tmp, "cc-13.jsonl");
+    writeFileSync(file, "not json\nalso not json\n{broken\n");
+    const outcome = extractClaudeSession(claudeSessionRef(file));
+    expect(outcome.recordCount).toBe(0);
+    expect(outcome.events).toEqual([]);
   });
 });
 
@@ -195,7 +218,7 @@ describe("extractCodexSession", () => {
       { type: "event_msg", timestamp: "t1", payload: { type: "user_message", message: "fix the off-by-one" } },
       { type: "event_msg", timestamp: "t2", payload: { type: "agent_message", message: "found it, one sec" } },
     ]);
-    const events = extractCodexSession(codexSessionRef(file));
+    const { events } = extractCodexSession(codexSessionRef(file));
     expect(events).toEqual([
       expect.objectContaining({ kind: "prompt", text: "fix the off-by-one" }),
       expect.objectContaining({ kind: "assistant_text", text: "found it, one sec" }),
@@ -209,7 +232,7 @@ describe("extractCodexSession", () => {
       { type: "response_item", payload: { type: "function_call", name: "shell", call_id: "c1" } },
       { type: "response_item", payload: { type: "custom_tool_call", name: "takehome_submit", call_id: "c2" } },
     ]);
-    const events = extractCodexSession(codexSessionRef(file));
+    const { events } = extractCodexSession(codexSessionRef(file));
     expect(events.map((e) => e.toolName)).toEqual(["shell", "takehome_submit"]);
   });
 
@@ -218,7 +241,7 @@ describe("extractCodexSession", () => {
       { type: "response_item", payload: { type: "web_search_call", action: "search", status: "completed" } },
       { type: "response_item", payload: { type: "tool_search_call", arguments: "{}", call_id: "c3", execution: {} } },
     ]);
-    const events = extractCodexSession(codexSessionRef(file));
+    const { events } = extractCodexSession(codexSessionRef(file));
     expect(events.map((e) => e.toolName)).toEqual(["web_search", "tool_search"]);
   });
 
@@ -240,7 +263,7 @@ describe("extractCodexSession", () => {
       { type: "event_msg", payload: { type: "web_search_end", call_id: "c5" } },
       { type: "event_msg", payload: { type: "agent_reasoning", text: "thinking about it..." } },
     ]);
-    expect(extractCodexSession(codexSessionRef(file))).toEqual([]);
+    expect(extractCodexSession(codexSessionRef(file)).events).toEqual([]);
   });
 
   test("session-level records (turn_context, session_meta, world_state, compacted) produce no events", () => {
@@ -250,14 +273,14 @@ describe("extractCodexSession", () => {
       { type: "world_state", payload: {} },
       { type: "compacted", payload: {} },
     ]);
-    expect(extractCodexSession(codexSessionRef(file))).toEqual([]);
+    expect(extractCodexSession(codexSessionRef(file)).events).toEqual([]);
   });
 
   test("no uuid/parentUuid is ever attached — Codex has no DAG", () => {
     const file = writeJsonlFile(tmp, "cx-6.jsonl", [
       { type: "event_msg", payload: { type: "user_message", message: "hello" } },
     ]);
-    const [event] = extractCodexSession(codexSessionRef(file));
+    const [event] = extractCodexSession(codexSessionRef(file)).events;
     expect(event?.uuid).toBeUndefined();
     expect(event?.parentUuid).toBeUndefined();
   });
@@ -266,8 +289,27 @@ describe("extractCodexSession", () => {
     const file = path.join(tmp, "cx-7.jsonl");
     const good = JSON.stringify({ type: "event_msg", payload: { type: "user_message", message: "survived" } });
     writeFileSync(file, `not json at all\n${good}\n`);
-    const events = extractCodexSession(codexSessionRef(file));
+    const { events } = extractCodexSession(codexSessionRef(file));
     expect(events.map((e) => e.text)).toEqual(["survived"]);
+  });
+
+  test("recordCount is the raw parsed count, independent of how many events were extracted", () => {
+    const file = writeJsonlFile(tmp, "cx-8.jsonl", [
+      { type: "session_meta", payload: { id: "s1", cwd: "/take-home" } },
+      { type: "event_msg", payload: { type: "token_count", input_tokens: 5 } },
+      { type: "event_msg", payload: { type: "user_message", message: "hi" } },
+    ]);
+    const outcome = extractCodexSession(codexSessionRef(file));
+    expect(outcome.recordCount).toBe(3);
+    expect(outcome.events.length).toBe(1);
+  });
+
+  test("recordCount is 0 when every line is malformed — the format-drift signal", () => {
+    const file = path.join(tmp, "cx-9.jsonl");
+    writeFileSync(file, "garbage\n{also broken\n");
+    const outcome = extractCodexSession(codexSessionRef(file));
+    expect(outcome.recordCount).toBe(0);
+    expect(outcome.events).toEqual([]);
   });
 });
 
@@ -293,5 +335,54 @@ describe("extractSessions", () => {
     expect(summary.totalRawBytes).toBe(0);
     expect(summary.totalExtractBytes).toBe(0);
     expect(summary.ratio).toBe(0);
+  });
+
+  test("carries recordCount through to each SessionExtract", () => {
+    const file = writeJsonlFile(tmp, "sum-rc.jsonl", [
+      { type: "summary", sessionId: "x" },
+      { type: "user", message: { role: "user", content: "hi" } },
+    ]);
+    const summary = extractSessions([claudeSessionRef(file)]);
+    expect(summary.sessions[0]?.recordCount).toBe(2);
+    expect(summary.sessions[0]?.events.length).toBe(1);
+  });
+});
+
+describe("extractSessions + detectUnparseableSessions — real TOCTOU race", () => {
+  // A genuinely garbage-from-byte-1 file is NEVER reachable here: T1's own session
+  // discovery (findInHead) requires successfully parsing at least one record to find
+  // `cwd` in the first place, and it shares the exact same `parseLine` that extraction
+  // uses — so if T1 found the session, extraction is guaranteed at least one parsed
+  // record too. The one real, reachable case is the file changing *after* T1 recorded
+  // it (found with real content, sizeBytes captured) but *before* extraction reads it —
+  // corrupted, truncated, or replaced in the gap between the two passes.
+  test("a session that was healthy at discovery but corrupted before extraction is flagged, not silently thin", () => {
+    const file = writeJsonlFile(tmp, "toctou.jsonl", [
+      { type: "summary", sessionId: "x" },
+      { type: "user", message: { role: "user", content: "add a null check" } },
+      { type: "assistant", message: { role: "assistant", content: [{ type: "text", text: "on it" }] } },
+    ]);
+    const sizeAtDiscovery = statSync(file).size; // what T1 would have recorded
+    expect(sizeAtDiscovery).toBeGreaterThan(200);
+
+    const sessionRef = claudeSessionRef(file); // sizeBytes reflects the healthy file
+
+    // Simulate the race: the file changes before extraction reads it.
+    writeFileSync(file, "not json\ncompletely different content now\n");
+
+    const summary = extractSessions([sessionRef]);
+    expect(summary.sessions[0]?.recordCount).toBe(0);
+    expect(summary.sessions[0]?.rawBytes).toBe(sizeAtDiscovery); // still the pre-race size
+
+    const flagged = detectUnparseableSessions(summary);
+    expect(flagged).toEqual([sessionRef]);
+  });
+
+  test("a session whose file is untouched between discovery and extraction is never flagged", () => {
+    const file = writeJsonlFile(tmp, "healthy.jsonl", [
+      { type: "user", message: { role: "user", content: "hi" } },
+    ]);
+    const summary = extractSessions([claudeSessionRef(file)]);
+    expect(detectUnparseableSessions(summary)).toEqual([]);
   });
 });

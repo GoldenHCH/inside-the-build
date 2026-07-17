@@ -1,6 +1,7 @@
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import type { CallToolResult } from "@modelcontextprotocol/sdk/types.js";
 import { renderArtifactPrompt } from "../artifact/render.js";
+import { describeError, detectUnparseableSessions } from "../errors.js";
 import { extractSessions } from "../extract/index.js";
 import { findSessions } from "../sessions/index.js";
 import { checkFreshness, excludeSelf } from "./freshness.js";
@@ -44,20 +45,26 @@ export function createServer(opts: ServerOptions = {}): McpServer {
     async (): Promise<CallToolResult> => {
       const found = findSessions(process.cwd(), opts);
       if (!found.ok) {
-        return errorResult(`${found.error.kind}: ${found.error.detail}`);
+        return errorResult(describeError(found.error));
       }
 
       const freshness = checkFreshness(found.sessions);
       if (!freshness.fresh) {
-        return errorResult(
-          `This session already has ${freshness.recordCount} prior records — it isn't ` +
-            `fresh. Start a NEW session in this directory and invoke ${TOOL_NAME} as the ` +
-            `first thing you do in it, before anything else.`,
-        );
+        return errorResult(describeError({ kind: "NotFresh", recordCount: freshness.recordCount }));
       }
 
       const sessions = excludeSelf(found.sessions, freshness.self);
       const extraction = extractSessions(sessions);
+
+      // Conservative for now: if ANY session can't be parsed, treat the whole call as
+      // failed rather than quietly proceeding with a partial view — Issue 10's "never
+      // silently partial." T10's diagnostic footer will likely soften this to "proceed,
+      // but flag what was skipped and why," once it exists to carry that transparency;
+      // until then, a hard stop is the only way to guarantee the candidate finds out.
+      const unparseable = detectUnparseableSessions(extraction);
+      if (unparseable.length > 0) {
+        return errorResult(describeError({ kind: "UnparseableSessions", sessions: unparseable }));
+      }
 
       return {
         content: [{ type: "text", text: renderArtifactPrompt(extraction) }],
