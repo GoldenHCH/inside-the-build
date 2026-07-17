@@ -236,3 +236,86 @@ describe("MCP server — submit_takehome (real protocol, InMemoryTransport)", ()
     expect(content[0]?.text).not.toContain("fatal:");
   });
 });
+
+/**
+ * A Prompt is the deterministic entry point: Claude Code and Codex both expose a
+ * registered MCP prompt as an explicit, user-triggered slash command, so invoking it
+ * always calls this server — unlike the Tool, which depends on the model recognizing it
+ * from a conversation. Both surfaces share `runSubmission`; these tests exist to prove
+ * the SHARING held, not to re-derive every case the tool tests above already cover.
+ */
+describe("MCP server — submit_takehome as a Prompt (real protocol, InMemoryTransport)", () => {
+  let tmp: string;
+  let repo: string;
+  let originalCwd: string;
+  let originalEnv: string | undefined;
+
+  beforeEach(() => {
+    tmp = makeTmpDir("t-prompt-server-");
+    repo = path.join(tmp, "take-home");
+    initGitRepo(repo);
+    originalCwd = process.cwd();
+    originalEnv = process.env.CLAUDE_CODE_SESSION_ID;
+  });
+
+  afterEach(() => {
+    process.chdir(originalCwd);
+    if (originalEnv === undefined) delete process.env.CLAUDE_CODE_SESSION_ID;
+    else process.env.CLAUDE_CODE_SESSION_ID = originalEnv;
+    rmSync(tmp, { recursive: true, force: true });
+  });
+
+  async function connectedClient(opts?: Parameters<typeof createServer>[0]): Promise<Client> {
+    const server = createServer(opts);
+    const [serverTransport, clientTransport] = InMemoryTransport.createLinkedPair();
+    await server.connect(serverTransport);
+    const client = new Client({ name: "test-client", version: "0.0.0" });
+    await client.connect(clientTransport);
+    return client;
+  }
+
+  test("is discoverable via prompts/list under the same name as the tool", async () => {
+    const client = await connectedClient();
+    const { prompts } = await client.listPrompts();
+    expect(prompts.map((p) => p.name)).toContain(TOOL_NAME);
+  });
+
+  test("fresh self session: prompts/get returns the same rendered artifact as the tool", async () => {
+    const projectsDir = path.join(tmp, "claude-projects");
+    const sessionsDir = path.join(tmp, "codex-sessions");
+
+    writeClaudeSession(projectsDir, "-proj-a", "prior-work", repo);
+    writeClaudeSession(projectsDir, "-proj-b", "self-session", repo);
+
+    process.chdir(repo);
+    process.env.CLAUDE_CODE_SESSION_ID = "self-session";
+
+    const client = await connectedClient({ projectsDir, sessionsDir });
+    const result = await client.getPrompt({ name: TOOL_NAME, arguments: {} });
+
+    // No `isError` on a prompt result — success is just messages, same as the SDK types
+    // define. One user-role message: what invoking the prompt "said" gets replaced by
+    // the actual instructions, the same role the model would see a human's turn as.
+    expect(result.messages).toHaveLength(1);
+    expect(result.messages[0]?.role).toBe("user");
+    const content = result.messages[0]?.content as { type: string; text: string };
+    expect(content.text).toContain("Take-home process artifact");
+    expect(content.text).toContain("prior-work");
+    expect(content.text).not.toContain("self-session");
+  });
+
+  test("NotAGitRepo cwd: prompts/get still returns a message, carrying the candidate-facing error text", async () => {
+    const notARepo = path.join(tmp, "not-a-repo");
+    mkdirSync(notARepo, { recursive: true });
+    process.chdir(notARepo);
+
+    const client = await connectedClient();
+    const result = await client.getPrompt({ name: TOOL_NAME, arguments: {} });
+
+    // A prompt result has no isError field to check — the failure has to be legible from
+    // the message content alone, since that's all a prompt caller ever gets back.
+    const content = result.messages[0]?.content as { type: string; text: string };
+    expect(content.text).toContain("isn't a git repository");
+    expect(content.text).not.toContain("NotAGitRepo");
+  });
+});
