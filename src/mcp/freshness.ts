@@ -1,14 +1,25 @@
 import { statSync } from "node:fs";
-import { readAllRecords } from "../sessions/jsonl.js";
+import { extractSession } from "../extract/index.js";
 import type { SessionRef } from "../sessions/types.js";
 
 /**
- * A session with more records than this wasn't just started to invoke this tool — the
- * candidate has been using it for a while first. Deliberately small and generous: a
- * genuinely fresh "submit my take-home" turn is a handful of records (a prompt or two,
- * a reply, the tool call itself), nowhere near this.
+ * A session with more genuine prompts than this wasn't just started to invoke this
+ * tool — the candidate has been using it for a while first.
+ *
+ * This counts extracted `kind: "prompt"` events (the same signal the artifact itself is
+ * built from — see `extractClaudeSession`'s `isGenuineUserRecord`), NOT raw JSONL
+ * records. Raw record count was the original metric here and was wrong: measured live on
+ * a real, genuinely-fresh session (`submit my takehome` as the literal first message,
+ * nothing else), Claude Code had already written 22 non-conversational bookkeeping
+ * records — `mode`, `permission-mode`, `file-history-snapshot`, `last-prompt`,
+ * `ai-title`, `attachment` — before the tool even ran, none of which reflect prior work.
+ * That false-rejected a real fresh session as stale. Filtered to genuine prompts, that
+ * same session measured 2 (the request, plus one `[Request interrupted by user]` from a
+ * retry) — real prior-work sessions on this machine measured 5+ under the same metric.
+ * Limit of 3 leaves room for one such retry/interruption without opening the door to an
+ * actual prior conversation.
  */
-export const FRESHNESS_RECORD_LIMIT = 10;
+export const FRESHNESS_PROMPT_LIMIT = 3;
 
 /**
  * Which of `sessions` is the one currently invoking this tool?
@@ -28,6 +39,16 @@ export const FRESHNESS_RECORD_LIMIT = 10;
  * The fallback also serves as a safety net for Claude Code if the env var is ever
  * absent (an older version, or some other invocation path this hasn't been tested
  * against) — same reasoning applies either way.
+ *
+ * Present-but-unmatched is deliberately NOT a fallback trigger. If Claude Code told us
+ * the session id and it isn't in the discovered set (the transcript hasn't been flushed
+ * to disk yet is the observed real-world case — verified live, not hypothetical: it
+ * false-rejected a genuinely fresh session as stale), the mtime heuristic has no way to
+ * tell "our own not-yet-visible file" apart from "some other real work session in this
+ * project that happens to be newest." Guessing wrong in either direction is bad: it can
+ * drop a candidate's real work from the artifact, or reject a fresh session as stale.
+ * Treating it as unidentified is the safe default already established below (fresh by
+ * default when self can't be determined).
  */
 export function identifySelfSession(
   sessions: SessionRef[],
@@ -37,8 +58,7 @@ export function identifySelfSession(
 
   const wantedId = env.CLAUDE_CODE_SESSION_ID;
   if (wantedId !== undefined) {
-    const match = sessions.find((s) => s.tool === "claude-code" && s.sessionId === wantedId);
-    if (match !== undefined) return match;
+    return sessions.find((s) => s.tool === "claude-code" && s.sessionId === wantedId);
   }
 
   let newest: { session: SessionRef; mtimeMs: number } | undefined;
@@ -57,7 +77,7 @@ export function identifySelfSession(
 export interface FreshnessCheck {
   fresh: boolean;
   self: SessionRef | undefined;
-  recordCount: number;
+  promptCount: number;
 }
 
 /**
@@ -73,13 +93,13 @@ export interface FreshnessCheck {
 export function checkFreshness(
   sessions: SessionRef[],
   env: NodeJS.ProcessEnv = process.env,
-  limit: number = FRESHNESS_RECORD_LIMIT,
+  limit: number = FRESHNESS_PROMPT_LIMIT,
 ): FreshnessCheck {
   const self = identifySelfSession(sessions, env);
-  if (self === undefined) return { fresh: true, self: undefined, recordCount: 0 };
+  if (self === undefined) return { fresh: true, self: undefined, promptCount: 0 };
 
-  const recordCount = readAllRecords(self.file).length;
-  return { fresh: recordCount <= limit, self, recordCount };
+  const promptCount = extractSession(self).events.filter((e) => e.kind === "prompt").length;
+  return { fresh: promptCount <= limit, self, promptCount };
 }
 
 /** Remove the invoking session from the set handed to extraction — it's the submission action, not part of the work being submitted. */

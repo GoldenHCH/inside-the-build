@@ -77,8 +77,8 @@ describe("describeError", () => {
     expect(message).toContain("not something you did");
   });
 
-  test("NotFresh: states the record count and tells them to start a new session", () => {
-    const message = describeError({ kind: "NotFresh", recordCount: 42 });
+  test("NotFresh: states the prompt count and tells them to start a new session", () => {
+    const message = describeError({ kind: "NotFresh", promptCount: 42 });
     expect(message).toContain("42");
     expect(message).toContain("Start a NEW session");
   });
@@ -89,7 +89,7 @@ describe("describeError", () => {
       describeError({ kind: "RootTooBroad", cwd: "/a", root: "/a", detail: "y" }),
       describeError({ kind: "TooManySessions", cwd: "/a", root: "/a", sessionCount: 1, cap: 1, sessions: [], detail: "z" }),
       describeError({ kind: "UnparseableSessions", sessions: [] }),
-      describeError({ kind: "NotFresh", recordCount: 1 }),
+      describeError({ kind: "NotFresh", promptCount: 1 }),
     ];
     expect(new Set(messages).size).toBe(messages.length);
   });

@@ -42,7 +42,7 @@ async function runSubmission(opts: ServerOptions): Promise<{ isError: boolean; t
 
   const freshness = checkFreshness(found.sessions);
   if (!freshness.fresh) {
-    return { isError: true, text: describeError({ kind: "NotFresh", recordCount: freshness.recordCount }) };
+    return { isError: true, text: describeError({ kind: "NotFresh", promptCount: freshness.promptCount }) };
   }
 
   const sessions = excludeSelf(found.sessions, freshness.self);

@@ -4,7 +4,7 @@ import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { mkdirSync, rmSync, utimesSync, writeFileSync } from "node:fs";
 import path from "node:path";
 
-import { checkFreshness, excludeSelf, FRESHNESS_RECORD_LIMIT, identifySelfSession } from "../src/mcp/freshness.js";
+import { checkFreshness, excludeSelf, FRESHNESS_PROMPT_LIMIT, identifySelfSession } from "../src/mcp/freshness.js";
 import { createServer, TOOL_NAME } from "../src/mcp/server.js";
 import type { SessionRef } from "../src/sessions/types.js";
 import { initGitRepo, makeTmpDir, writeClaudeSession, writeJsonlFile } from "./fixtures.js";
@@ -76,7 +76,7 @@ describe("checkFreshness / excludeSelf", () => {
     rmSync(tmp, { recursive: true, force: true });
   });
 
-  test("fresh when the self session has few records", () => {
+  test("fresh when the self session has few genuine prompts", () => {
     const file = writeClaudeSession(tmp, "-proj", "self-1", "/take-home");
     const sessions = [ref({ sessionId: "self-1", file })];
     const check = checkFreshness(sessions, { CLAUDE_CODE_SESSION_ID: "self-1" });
@@ -84,21 +84,43 @@ describe("checkFreshness / excludeSelf", () => {
     expect(check.self?.sessionId).toBe("self-1");
   });
 
-  test("not fresh when the self session already has many records", () => {
-    const records = Array.from({ length: FRESHNESS_RECORD_LIMIT + 5 }, (_, i) => ({
-      type: i % 2 === 0 ? "user" : "assistant",
-      message: { role: i % 2 === 0 ? "user" : "assistant", content: `turn ${i}` },
+  test("fresh despite a large raw record count, when it's all non-conversational bookkeeping", () => {
+    // Real bug, real data: a genuinely fresh session (one prompt, as the literal first
+    // message) had already accumulated 22 records of Claude Code's own `mode` /
+    // `permission-mode` / `file-history-snapshot` / `last-prompt` / `ai-title` /
+    // `attachment` bookkeeping before the tool even ran. None of that is prior work.
+    const records = [
+      { type: "mode" },
+      { type: "permission-mode" },
+      { type: "file-history-snapshot" },
+      { type: "user", message: { role: "user", content: "submit my takehome" } },
+      ...Array.from({ length: 4 }, () => ({ type: "attachment" })),
+      { type: "last-prompt" },
+      { type: "ai-title" },
+    ];
+    const file = writeJsonlFile(tmp, "bookkeeping-heavy.jsonl", records);
+
+    const sessions = [ref({ sessionId: "self-bookkeeping", file })];
+    const check = checkFreshness(sessions, { CLAUDE_CODE_SESSION_ID: "self-bookkeeping" });
+    expect(check.fresh).toBe(true);
+    expect(check.promptCount).toBe(1);
+  });
+
+  test("not fresh when the self session already has many genuine prompts", () => {
+    const records = Array.from({ length: FRESHNESS_PROMPT_LIMIT + 5 }, (_, i) => ({
+      type: "user",
+      message: { role: "user", content: `turn ${i}` },
     }));
     const file = writeJsonlFile(tmp, "stale.jsonl", records);
 
     const sessions = [ref({ sessionId: "self-2", file })];
     const check = checkFreshness(sessions, { CLAUDE_CODE_SESSION_ID: "self-2" });
     expect(check.fresh).toBe(false);
-    expect(check.recordCount).toBeGreaterThan(FRESHNESS_RECORD_LIMIT);
+    expect(check.promptCount).toBeGreaterThan(FRESHNESS_PROMPT_LIMIT);
   });
 
   test("fresh by default when no self session can be identified (empty list)", () => {
-    expect(checkFreshness([], {})).toEqual({ fresh: true, self: undefined, recordCount: 0 });
+    expect(checkFreshness([], {})).toEqual({ fresh: true, self: undefined, promptCount: 0 });
   });
 
   test("excludeSelf removes exactly the self session and nothing else", () => {
@@ -201,9 +223,9 @@ describe("MCP server — submit_takehome (real protocol, InMemoryTransport)", ()
     const projectsDir = path.join(tmp, "claude-projects");
     const sessionsDir = path.join(tmp, "codex-sessions");
 
-    const staleRecords = Array.from({ length: FRESHNESS_RECORD_LIMIT + 5 }, (_, i) => ({
-      type: i % 2 === 0 ? "user" : "assistant",
-      message: { role: i % 2 === 0 ? "user" : "assistant", content: `turn ${i}` },
+    const staleRecords = Array.from({ length: FRESHNESS_PROMPT_LIMIT + 5 }, (_, i) => ({
+      type: "user",
+      message: { role: "user", content: `turn ${i}` },
       cwd: repo,
     }));
     writeJsonlFile(path.join(projectsDir, "-proj"), "self-stale.jsonl", staleRecords);

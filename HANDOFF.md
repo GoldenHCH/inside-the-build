@@ -3,9 +3,10 @@
 **State:** T1–T7 and T11 are done. 93 tests, 0 failures, typecheck clean. Work is
 committed (`t1`, `t3`, `t4`, `T5`, `t6`), 28 files tracked.
 
-**Remaining:** four review criticals below (self-id, timeline, footer-honesty, subagent
-guard), T8's eval layer (needs a judge model + API key), and one message to the design
-partner.
+**Remaining:** two review criticals below (timeline, footer-honesty) plus one
+informational landmine (subagent guard), T8's eval layer (needs a judge model + API
+key), and one message to the design partner. Self-id and the freshness-record-count bug
+were both found live (not by review) and are fixed — see "Fixed after this pass" below.
 
 **`/review` of `git diff 79a37d2..HEAD` ran (2026-07-17)** — 4 specialists + Codex
 cross-model, every finding verified by execution not inspection. See "## Review findings"
@@ -48,26 +49,50 @@ tests green after this pass, up from 158.
 - **7 stale comments / a duplicated ratio formula** auto-fixed across `errors.ts`,
   `types.ts`, `freshness.ts`, `render.ts`, `codex.ts`, `prompt.ts`, `footer.ts`.
 
+### Fixed after this pass — hit live, not found by review
+
+Both bugs below were caught by the live end-to-end test this review pass left as
+"remaining work": a candidate's very first invocation, in a genuinely fresh session, was
+false-rejected as stale. Turned out to be two distinct bugs stacked on each other.
+
+- **CRITICAL — self-identification falls through** (`freshness.ts`, was line 39). When
+  `CLAUDE_CODE_SESSION_ID` is set but names a session not yet in the discovered set (the
+  transcript hasn't been flushed to disk yet — the real, observed cause, not
+  hypothetical), the old code fell through to the mtime fallback, which picked a *real
+  work session* as "self" and `excludeSelf` would have dropped it from the artifact. Fix:
+  present-but-unmatched no longer triggers the fallback — treated as unidentified, which
+  was already the established safe default (fresh by default when self can't be
+  determined). The existing test passed for the wrong reason (fixture was
+  `/nonexistent`, so `statSync` threw before the fallback logic mattered) — didn't catch
+  this.
+- **CRITICAL — freshness measured raw JSONL records, not genuine prior work**
+  (`freshness.ts`). Even after the fix above correctly identified "self," a genuinely
+  fresh session (`submit my takehome` as the literal first message) still false-rejected:
+  measured live, Claude Code had already written 22 non-conversational bookkeeping
+  records (`mode`, `permission-mode`, `file-history-snapshot`, `last-prompt`, `ai-title`,
+  `attachment`) before the tool even ran — none of it prior work, all of it counted
+  against a limit of 10. Fix: `checkFreshness` now counts extracted `kind: "prompt"`
+  events (the same genuine-human-input signal `extractClaudeSession`'s
+  `isGenuineUserRecord` already uses for the artifact itself), not raw record count.
+  Measured across real sessions on this machine: the same fresh-but-interrupted session
+  scored 2 prompts; every genuinely stale session sampled scored 5+. New limit
+  (`FRESHNESS_PROMPT_LIMIT`) is 3. Verified end-to-end against the actual failing
+  session file, and against 6 other real sessions spanning both cases.
+
 ### Open — verified real, left for a decision
 
-1. **CRITICAL — self-identification falls through** (`freshness.ts:39`). When
-   `CLAUDE_CODE_SESSION_ID` is set but names a session not in the discovered set, the
-   mtime fallback picks a *real work session* as "self" and `excludeSelf` drops it from
-   the artifact. The existing test passes for the wrong reason (fixture is `/nonexistent`,
-   so `statSync` throws). Decide: should the mtime fallback run at all when the env var is
-   present-but-unmatched?
-2. **CRITICAL — the Timeline section is unsupported by its data** (`render.ts` /
+1. **CRITICAL — the Timeline section is unsupported by its data** (`render.ts` /
    `index.ts`). The prompt demands "a chronological walkthrough, in the order it
    happened." `formatEvent` renders **no timestamp** (every event carries one, T4
    extracted them for this), and sessions are ordered all-claude-then-all-codex by random
    UUID filename. The writing agent will confabulate an order in a hiring document. Fix:
    render timestamps and/or sort by first-activity.
-3. **CRITICAL — partial corruption reports as a healthy read** (`jsonl.ts` /
+2. **CRITICAL — partial corruption reports as a healthy read** (`jsonl.ts` /
    `footer.ts`). `readAllRecords` silently drops unparseable lines; a session keeps its
    surviving events and the footer prints `1 read, 0 skipped` while a prompt vanished.
    T10's whole premise is that the footer is the completeness signal. Fix: count dropped
    lines and disclose them. Touches the tolerant-parse contract the TOCTOU design leans on.
-4. **INFORMATIONAL but a landmine — subagent transcripts** (`claude.ts:29`).
+3. **INFORMATIONAL but a landmine — subagent transcripts** (`claude.ts:29`).
    `findClaudeSessions` is non-recursive, so the 103 subagent transcripts under
    `~/.claude/projects` (`<project>/<id>/subagents/agent-*.jsonl`) are skipped. That is
    currently *correct*: they carry the project `cwd` (so they'd match) and 22 `type:user`

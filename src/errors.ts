@@ -31,7 +31,7 @@ export interface UnparseableSessionsError {
 /** The invoking session already had activity before this tool was called. */
 export interface NotFreshError {
   kind: "NotFresh";
-  recordCount: number;
+  promptCount: number;
 }
 
 /**
@@ -92,9 +92,9 @@ export function describeError(error: SubmissionError): string {
       );
     case "NotFresh":
       return (
-        `This session already has ${error.recordCount} prior records — it isn't ` +
-        "fresh. Start a NEW session in this directory and invoke the tool as the " +
-        "first thing you do in it, before anything else."
+        `This session already has ${error.promptCount} prior prompts exchanged — ` +
+        "it isn't fresh. Start a NEW session in this directory and invoke the tool " +
+        "as the first thing you do in it, before anything else."
       );
   }
 }
