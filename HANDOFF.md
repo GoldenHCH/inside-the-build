@@ -3,7 +3,10 @@
 **State:** T1–T7 and T11 are done. 93 tests, 0 failures, typecheck clean. Work is
 committed (`t1`, `t3`, `t4`, `T5`, `t6`), 28 files tracked.
 
-**Remaining:** T8 (citation verification), T10 (diagnostic footer).
+**Remaining:** T10 (diagnostic footer), then T8's eval layer (needs a judge model + API key).
+**T8's unit layer is done** (2026-07-17, 39 tests, measured on real data) — it overturned
+three claims in T8's own spec, including `verbatim-equals`. Read its section before the
+eval.
 **T9 is done** (2026-07-17, Codex 0.144.5, verified by a real `exec` round-trip) — its
 recorded root cause was wrong; the correction is in the T9 section and worth reading.
 **T11 is already done** — see below before you plan work for it.
@@ -106,7 +109,48 @@ If you want it *stronger*, that's new scope — say so rather than filing it as 
 
 ---
 
-## T8 — citation verification (P2)
+## T8 — citation verification (P2) — **unit layer DONE** (2026-07-17), eval pending
+
+`src/artifact/citations.ts` + `test/citations.test.ts` (39 tests). Measured on the real
+AI-LMS project, not just fixtures:
+
+| control | result |
+|---|---|
+| fabricated text appended to a real quote, clean events | caught 547/547 |
+| fabricated text appended, hazard events (line ends in `"`) | caught 127/127 |
+| a real one-line excerpt (what receipts actually contain) | verifies 526/526, 0 false failures |
+| citations recovered per session | 25/25 |
+
+**Three things the spec below got wrong, all found by running it against real data.**
+
+1. **`verbatim-equals` is unimplementable** (D2, decided 2026-07-17 → **substring**).
+   Real event text is p50 282 / p90 3,149 / max **49,323** chars; 23.7% exceed 1,000.
+   Nobody writes a receipt pasting a 49k-char event, so equality would fail ~69% of honest
+   citations. The prompt's own Grounding rule already says "copied verbatim *from* the
+   session data" — substring. `prompt.ts`'s Receipts wording said the opposite ("the exact
+   text of that event, word for word") and now asks for a supporting excerpt instead.
+2. **Session ids may be cited as a prefix.** The prompt's example is `(claude-code,
+   3c195e51)` — 8 chars — while the session header renders the full uuid. Both follow the
+   instructions, so `resolveSession` accepts an unambiguous prefix and reports ambiguity
+   rather than guessing.
+3. **The rendered format cannot self-delimit a quote.** 45.3% of real events contain a `"`;
+   18.8% contain a line *ending* in `"`. First-close-at-end-of-line truncated those quotes
+   and waved through **126 of 127** fabrications, silently — and a `#` heading in the
+   leftover text aborted the section scan, dropping **10 of 25** citations. Fixed by
+   splitting entries on the citation-open landmark and closing each quote at its last `"`.
+
+**Still open, carried forward:** cherry-picking (a verbatim fragment lifted out of context
+passes every deterministic check — that is what the eval exists for), and the eval itself.
+
+### The eval — NOT built
+
+`evals/citation-support.ts`. Needs a judge model + API key; not wired up, so per the spec's
+own instruction it is **pending, not faked**. Known limitation to carry: it runs *your*
+model on *your* fixtures, so it certifies nothing about a candidate's laptop.
+
+---
+
+## T8 — original spec (kept for context)
 
 **Goal:** prove a receipt's citation points at a real event, and that the quote actually
 supports the claim.

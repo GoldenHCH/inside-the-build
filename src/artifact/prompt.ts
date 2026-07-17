@@ -53,9 +53,15 @@ asked the agent to try X, then redirected: '<quoted text>'."
 ### 4. Receipts
 
 For every non-obvious claim made in sections 1-3, one entry here supporting it. Cite
-the event by its bracketed index and session, then quote it verbatim:
+the event by its bracketed index and session, then quote the part of it that supports
+the claim, copied word for word:
 
-  - **[5]** (claude-code, 3c195e51): "the exact text of that event, word for word"
+  - **[5]** (claude-code, 3c195e51): "a word-for-word excerpt of that event"
+
+Quote the span that makes the point, not the whole event — events run to tens of
+thousands of characters and pasting one whole would bury the claim it supports. Every
+character you do quote must be copied exactly, with nothing paraphrased, reordered, or
+tidied up. Keep it on one line where you can.
 
 A claim with no receipt here shouldn't have been made above — find the quote, or
 remove the claim.
