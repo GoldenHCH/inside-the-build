@@ -3,7 +3,9 @@
 **State:** T1–T7 and T11 are done. 93 tests, 0 failures, typecheck clean. Work is
 committed (`t1`, `t3`, `t4`, `T5`, `t6`), 28 files tracked.
 
-**Remaining:** T8 (citation verification), T9 (reinstall Codex), T10 (diagnostic footer).
+**Remaining:** T8 (citation verification), T10 (diagnostic footer).
+**T9 is done** (2026-07-17, Codex 0.144.5, verified by a real `exec` round-trip) — its
+recorded root cause was wrong; the correction is in the T9 section and worth reading.
 **T11 is already done** — see below before you plan work for it.
 
 ---
@@ -142,16 +144,48 @@ unit layer, ship it, and say the eval is pending — don't fake it.
 
 ---
 
-## T9 — reinstall Codex (P3, ~5 min)
+## T9 — reinstall Codex — **DONE** (2026-07-17)
 
 ```
-npm i -g @openai/codex@latest && codex --version
+npm i -g @openai/codex@latest     # 0.143.0 → 0.144.5
 ```
 
-The npm wrapper (`@openai/codex@0.143.0`) resolves on PATH but its platform binary is
-missing (`ENOENT … codex-darwin-arm64/vendor/aarch64-apple-darwin/codex/codex`), so
-`codex` cannot run. Cost: the Codex adapter can't be tested locally, and gstack's
-cross-model outside voice silently degrades to a Claude subagent.
+Verified end-to-end: `codex exec "Reply with exactly: CODEX_ROUNDTRIP_OK"` returns
+`CODEX_ROUNDTRIP_OK`. Cross-model outside voice works again.
+
+**The recorded diagnosis was wrong — correcting it here, because it is the same
+assume-instead-of-check trap this file warns about.**
+
+Claimed: the platform binary is missing, `ENOENT …
+codex-darwin-arm64/vendor/aarch64-apple-darwin/`**`codex/codex`**.
+
+Actual: the binary was present the whole time (since Jul 8) at
+`…/vendor/aarch64-apple-darwin/`**`bin/codex`** — 258 MB, `arm64`, matching this host,
+exits 0 when invoked directly. The ENOENT came from probing a path that never existed
+(`codex/codex` instead of `bin/codex`). Nothing was missing; reinstalling would have
+"fixed" it for the wrong reason and taught us the wrong lesson.
+
+The real failure was a **CLI/model version mismatch**. `~/.codex/config.toml` pins
+`model = "gpt-5.6-sol"`; CLI 0.143.0 is too old to accept it, so every `exec` died at
+runtime:
+
+```
+400 invalid_request_error — "The 'gpt-5.6-sol' model requires a newer version of Codex."
+```
+
+**Live gstack bug (still unfixed, worth filing).** Every preflight gate reports green
+while 100% of calls fail:
+
+| Gate | Checks | Verdict on the broken state |
+|---|---|---|
+| `/codex` Step 0.4 | `command -v codex` | `FOUND` ✅ |
+| `_gstack_codex_auth_probe` | `auth.json` exists | `AUTH_OK` ✅ |
+| `_gstack_codex_version_check` | version in hardcoded bad-list (`0.120.0/1/2`) | silent ✅ |
+
+No gate ever executes Codex, so a 400 at runtime is invisible to preflight — which is
+exactly how "reports ready when broken" happened. The bad-list is also static: it cannot
+know a *newer* model needs a *newer* CLI. A real readiness check has to do a round-trip,
+or at minimum reconcile `config.toml`'s `model` against the installed CLI.
 
 ---
 
