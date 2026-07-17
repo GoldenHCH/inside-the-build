@@ -1,0 +1,207 @@
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, test } from "bun:test";
+import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js";
+import { Client } from "@modelcontextprotocol/sdk/client/index.js";
+import { mkdirSync, rmSync, utimesSync, writeFileSync } from "node:fs";
+import path from "node:path";
+
+import { checkFreshness, excludeSelf, FRESHNESS_RECORD_LIMIT, identifySelfSession } from "../src/mcp/freshness.js";
+import { createServer, TOOL_NAME } from "../src/mcp/server.js";
+import type { SessionRef } from "../src/sessions/types.js";
+import { initGitRepo, makeTmpDir, writeClaudeSession, writeJsonlFile } from "./fixtures.js";
+
+function ref(overrides: Partial<SessionRef>): SessionRef {
+  return {
+    tool: "claude-code",
+    file: "/nonexistent",
+    sessionId: "s1",
+    cwd: "/take-home",
+    root: "/take-home",
+    sizeBytes: 0,
+    ...overrides,
+  };
+}
+
+describe("identifySelfSession", () => {
+  test("returns undefined for an empty session list", () => {
+    expect(identifySelfSession([], {})).toBeUndefined();
+  });
+
+  test("matches CLAUDE_CODE_SESSION_ID exactly when present", () => {
+    const sessions = [ref({ sessionId: "a" }), ref({ sessionId: "b" }), ref({ sessionId: "c" })];
+    const self = identifySelfSession(sessions, { CLAUDE_CODE_SESSION_ID: "b" });
+    expect(self?.sessionId).toBe("b");
+  });
+
+  test("does not match a codex session by id, even if the string happens to match", () => {
+    // The env var only identifies Claude Code sessions -- a Codex SessionRef sharing
+    // the same sessionId string is a coincidence, not a match.
+    const sessions = [ref({ tool: "codex", sessionId: "shared-id" })];
+    expect(identifySelfSession(sessions, { CLAUDE_CODE_SESSION_ID: "shared-id" })).toBeUndefined();
+  });
+});
+
+describe("identifySelfSession — mtime fallback (no env var, e.g. Codex)", () => {
+  let tmp: string;
+
+  beforeAll(() => {
+    tmp = makeTmpDir("t5-mtime-");
+  });
+
+  afterAll(() => {
+    rmSync(tmp, { recursive: true, force: true });
+  });
+
+  test("falls back to the most recently modified file", () => {
+    const older = path.join(tmp, "older.jsonl");
+    const newer = path.join(tmp, "newer.jsonl");
+    writeFileSync(older, "{}\n");
+    // Ensure a real, unambiguous mtime gap rather than relying on same-tick writes.
+    utimesSync(older, new Date(Date.now() - 60_000), new Date(Date.now() - 60_000));
+    writeFileSync(newer, "{}\n");
+
+    const sessions = [ref({ tool: "codex", sessionId: "old", file: older }), ref({ tool: "codex", sessionId: "new", file: newer })];
+    const self = identifySelfSession(sessions, {});
+    expect(self?.sessionId).toBe("new");
+  });
+});
+
+describe("checkFreshness / excludeSelf", () => {
+  let tmp: string;
+
+  beforeAll(() => {
+    tmp = makeTmpDir("t5-freshness-");
+  });
+
+  afterAll(() => {
+    rmSync(tmp, { recursive: true, force: true });
+  });
+
+  test("fresh when the self session has few records", () => {
+    const file = writeClaudeSession(tmp, "-proj", "self-1", "/take-home");
+    const sessions = [ref({ sessionId: "self-1", file })];
+    const check = checkFreshness(sessions, { CLAUDE_CODE_SESSION_ID: "self-1" });
+    expect(check.fresh).toBe(true);
+    expect(check.self?.sessionId).toBe("self-1");
+  });
+
+  test("not fresh when the self session already has many records", () => {
+    const records = Array.from({ length: FRESHNESS_RECORD_LIMIT + 5 }, (_, i) => ({
+      type: i % 2 === 0 ? "user" : "assistant",
+      message: { role: i % 2 === 0 ? "user" : "assistant", content: `turn ${i}` },
+    }));
+    const file = writeJsonlFile(tmp, "stale.jsonl", records);
+
+    const sessions = [ref({ sessionId: "self-2", file })];
+    const check = checkFreshness(sessions, { CLAUDE_CODE_SESSION_ID: "self-2" });
+    expect(check.fresh).toBe(false);
+    expect(check.recordCount).toBeGreaterThan(FRESHNESS_RECORD_LIMIT);
+  });
+
+  test("fresh by default when no self session can be identified (empty list)", () => {
+    expect(checkFreshness([], {})).toEqual({ fresh: true, self: undefined, recordCount: 0 });
+  });
+
+  test("excludeSelf removes exactly the self session and nothing else", () => {
+    const a = ref({ sessionId: "a", file: "/a.jsonl" });
+    const b = ref({ sessionId: "b", file: "/b.jsonl" });
+    expect(excludeSelf([a, b], a)).toEqual([b]);
+  });
+
+  test("excludeSelf is a no-op when self is undefined", () => {
+    const a = ref({ sessionId: "a" });
+    expect(excludeSelf([a], undefined)).toEqual([a]);
+  });
+});
+
+describe("MCP server — submit_takehome (real protocol, InMemoryTransport)", () => {
+  let tmp: string;
+  let repo: string;
+  let originalCwd: string;
+  let originalEnv: string | undefined;
+
+  beforeEach(() => {
+    tmp = makeTmpDir("t5-server-");
+    repo = path.join(tmp, "take-home");
+    initGitRepo(repo);
+    originalCwd = process.cwd();
+    originalEnv = process.env.CLAUDE_CODE_SESSION_ID;
+  });
+
+  afterEach(() => {
+    process.chdir(originalCwd);
+    if (originalEnv === undefined) delete process.env.CLAUDE_CODE_SESSION_ID;
+    else process.env.CLAUDE_CODE_SESSION_ID = originalEnv;
+    rmSync(tmp, { recursive: true, force: true });
+  });
+
+  async function connectedClient(opts?: Parameters<typeof createServer>[0]): Promise<Client> {
+    const server = createServer(opts);
+    const [serverTransport, clientTransport] = InMemoryTransport.createLinkedPair();
+    await server.connect(serverTransport);
+    const client = new Client({ name: "test-client", version: "0.0.0" });
+    await client.connect(clientTransport);
+    return client;
+  }
+
+  function resultJson(result: Awaited<ReturnType<Client["callTool"]>>): any {
+    const content = result.content as Array<{ type: string; text: string }>;
+    return JSON.parse(content[0]?.text ?? "{}");
+  }
+
+  test("fresh self session: succeeds, excludes itself, extracts only prior work", async () => {
+    const projectsDir = path.join(tmp, "claude-projects");
+    const sessionsDir = path.join(tmp, "codex-sessions"); // left empty on purpose
+
+    // Prior work: real content, NOT the session invoking the tool.
+    writeClaudeSession(projectsDir, "-proj-a", "prior-work", repo);
+    // The invoking session itself: small, so it reads as fresh.
+    writeClaudeSession(projectsDir, "-proj-b", "self-session", repo);
+
+    process.chdir(repo);
+    process.env.CLAUDE_CODE_SESSION_ID = "self-session";
+
+    const client = await connectedClient({ projectsDir, sessionsDir });
+    const result = await client.callTool({ name: TOOL_NAME, arguments: {} });
+
+    expect(result.isError).toBeFalsy();
+    const parsed = resultJson(result);
+    const ids = parsed.extraction.sessions.map((s: any) => s.session.sessionId);
+    expect(ids).toEqual(["prior-work"]); // self-session excluded, prior-work kept
+  });
+
+  test("stale self session: refuses with isError, tells the candidate to start fresh", async () => {
+    const projectsDir = path.join(tmp, "claude-projects");
+    const sessionsDir = path.join(tmp, "codex-sessions");
+
+    const staleRecords = Array.from({ length: FRESHNESS_RECORD_LIMIT + 5 }, (_, i) => ({
+      type: i % 2 === 0 ? "user" : "assistant",
+      message: { role: i % 2 === 0 ? "user" : "assistant", content: `turn ${i}` },
+      cwd: repo,
+    }));
+    writeJsonlFile(path.join(projectsDir, "-proj"), "self-stale.jsonl", staleRecords);
+
+    process.chdir(repo);
+    process.env.CLAUDE_CODE_SESSION_ID = "self-stale";
+
+    const client = await connectedClient({ projectsDir, sessionsDir });
+    const result = await client.callTool({ name: TOOL_NAME, arguments: {} });
+
+    expect(result.isError).toBe(true);
+    const content = result.content as Array<{ type: string; text: string }>;
+    expect(content[0]?.text).toContain("isn't fresh");
+    expect(content[0]?.text).toContain("Start a NEW session");
+  });
+
+  test("NotAGitRepo cwd: tool call returns isError with the NotAGitRepo detail", async () => {
+    const notARepo = path.join(tmp, "not-a-repo");
+    mkdirSync(notARepo, { recursive: true });
+    process.chdir(notARepo);
+
+    const client = await connectedClient();
+    const result = await client.callTool({ name: TOOL_NAME, arguments: {} });
+
+    expect(result.isError).toBe(true);
+    const content = result.content as Array<{ type: string; text: string }>;
+    expect(content[0]?.text).toContain("NotAGitRepo");
+  });
+});
