@@ -1,4 +1,4 @@
-import { closeSync, openSync, readSync } from "node:fs";
+import { closeSync, openSync, readFileSync, readSync } from "node:fs";
 import { StringDecoder } from "node:string_decoder";
 
 const CHUNK_BYTES = 64 * 1024;
@@ -71,16 +71,45 @@ function tryPick<T>(
   line: string,
   pick: (record: unknown) => T | undefined,
 ): T | undefined {
+  const record = parseLine(line);
+  return record === undefined ? undefined : pick(record);
+}
+
+/** Parse one JSONL line, or `undefined` for a blank or malformed one. */
+export function parseLine(line: string): unknown | undefined {
   const trimmed = line.trim();
   if (trimmed === "") return undefined;
-
-  let record: unknown;
   try {
-    record = JSON.parse(trimmed);
+    return JSON.parse(trimmed);
   } catch {
     return undefined;
   }
-  return pick(record);
+}
+
+/**
+ * Every parsed record in a JSONL file, in file order. Unlike `findInHead`, this reads
+ * the whole file — appropriate for extraction, which genuinely needs every record, but
+ * wrong for the membership checks in `claude.ts`/`codex.ts` that only need to know
+ * whether a session belongs to the project (hence `findInHead`'s bounded scan there).
+ *
+ * Malformed lines are dropped rather than thrown on, same tolerance as `findInHead`: a
+ * session still being written when we read it should degrade gracefully, not crash a
+ * run over one bad line.
+ */
+export function readAllRecords(file: string): unknown[] {
+  let content: string;
+  try {
+    content = readFileSync(file, "utf8");
+  } catch {
+    return [];
+  }
+
+  const records: unknown[] = [];
+  for (const line of content.split("\n")) {
+    const record = parseLine(line);
+    if (record !== undefined) records.push(record);
+  }
+  return records;
 }
 
 /** Narrow an unknown field to a non-blank string. */

@@ -1,17 +1,21 @@
 #!/usr/bin/env node
 import path from "node:path";
+import { extractSessions } from "./extract/index.js";
+import type { ExtractEvent } from "./extract/types.js";
 import { findSessions } from "./sessions/index.js";
 import type { SessionRef } from "./sessions/types.js";
 
 /**
- * Debug entry point for T1/T3. Not the product surface — that's the MCP server (T5).
- * This exists so session selection can be eyeballed against real data, because the
- * failures it guards against (under- and over-reporting) are invisible in the finished
+ * Debug entry point for T1/T3/T4. Not the product surface — that's the MCP server (T5).
+ * This exists so session selection and extraction can be eyeballed against real data,
+ * because the failures they guard against (under-reporting, and a correction becoming
+ * unreadable without the reply it's responding to) are invisible in the finished
  * artifact.
  */
 function main(): number {
   const args = process.argv.slice(2);
   const json = args.includes("--json");
+  const extract = args.includes("--extract");
   const target = args.find((a) => !a.startsWith("--")) ?? process.cwd();
 
   const result = findSessions(target);
@@ -43,6 +47,8 @@ function main(): number {
   const dirsOf = (tool: string) =>
     new Set(of(tool).map((s) => path.dirname(s.file))).size;
 
+  const extraction = extract ? extractSessions(sessions) : undefined;
+
   if (json) {
     console.log(
       JSON.stringify(
@@ -54,6 +60,7 @@ function main(): number {
             "claude-code": { sessions: of("claude-code").length, dirs: dirsOf("claude-code") },
             codex: { sessions: of("codex").length, dirs: dirsOf("codex") },
           },
+          ...(extraction !== undefined ? { extraction } : {}),
         },
         null,
         2,
@@ -81,7 +88,44 @@ function main(): number {
     printSessionList(sessions);
   }
 
+  if (extraction !== undefined) {
+    console.log("");
+    console.log(
+      `extract     ${(extraction.totalExtractBytes / 1024).toFixed(1)} KB of ` +
+        `${(extraction.totalRawBytes / 1024 / 1024).toFixed(1)} MB raw ` +
+        `(${(extraction.ratio * 100).toFixed(2)}%)`,
+    );
+    for (const s of extraction.sessions) {
+      if (s.events.length === 0) continue;
+      console.log("");
+      console.log(`  ${s.session.tool}  ${s.session.sessionId}`);
+      for (const e of s.events) printEvent(e);
+    }
+  }
+
   return 0;
+}
+
+const PREVIEW_LEN = 100;
+
+function preview(text: string): string {
+  const flat = text.replace(/\s+/g, " ").trim();
+  return flat.length > PREVIEW_LEN ? `${flat.slice(0, PREVIEW_LEN)}…` : flat;
+}
+
+/** One line per event, so a prompt correcting the reply just above it reads in place. */
+function printEvent(e: ExtractEvent): void {
+  switch (e.kind) {
+    case "prompt":
+      console.log(`    candidate    ${preview(e.text ?? "")}`);
+      break;
+    case "assistant_text":
+      console.log(`    agent        ${preview(e.text ?? "")}`);
+      break;
+    case "tool_use":
+      console.log(`    tool_use     ${e.toolName ?? ""}`);
+      break;
+  }
 }
 
 /** Shared by the success path and the TooManySessions refusal — same list, same shape. */

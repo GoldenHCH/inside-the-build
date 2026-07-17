@@ -43,6 +43,14 @@ export function addWorktree(repo: string, worktreeDir: string): void {
   git(repo, ["worktree", "add", "-q", "--detach", worktreeDir]);
 }
 
+/** Write `records` as JSONL, one object per line. Returns the file path written. */
+export function writeJsonlFile(dir: string, filename: string, records: unknown[]): string {
+  mkdirSync(dir, { recursive: true });
+  const file = path.join(dir, filename);
+  writeFileSync(file, records.map((r) => JSON.stringify(r)).join("\n") + "\n");
+  return file;
+}
+
 /**
  * Mirrors the real Claude Code shape: `cwd` is null on records 0-1 and lands at 2.
  * `dirName` is deliberately allowed to disagree with `cwd` — that's the whole point of
@@ -53,16 +61,13 @@ export function writeClaudeSession(
   dirName: string,
   sessionId: string,
   cwd: string,
-): void {
-  const dir = path.join(projectsDir, dirName);
-  mkdirSync(dir, { recursive: true });
-  const lines = [
-    JSON.stringify({ type: "summary", cwd: null, sessionId }),
-    JSON.stringify({ type: "queue-operation", cwd: null, sessionId }),
-    JSON.stringify({ type: "user", cwd, sessionId, uuid: "u1", timestamp: "2026-07-16T00:00:00Z" }),
-    JSON.stringify({ type: "assistant", cwd, sessionId, uuid: "u2" }),
-  ];
-  writeFileSync(path.join(dir, `${sessionId}.jsonl`), lines.join("\n") + "\n");
+): string {
+  return writeJsonlFile(path.join(projectsDir, dirName), `${sessionId}.jsonl`, [
+    { type: "summary", cwd: null, sessionId },
+    { type: "queue-operation", cwd: null, sessionId },
+    { type: "user", cwd, sessionId, uuid: "u1", timestamp: "2026-07-16T00:00:00Z" },
+    { type: "assistant", cwd, sessionId, uuid: "u2" },
+  ]);
 }
 
 /** Mirrors the real Codex shape: `payload.cwd` on record 0, date-partitioned path. */
@@ -71,16 +76,13 @@ export function writeCodexRollout(
   datePath: string,
   uuid: string,
   cwd: string,
-): void {
-  const dir = path.join(sessionsDir, datePath);
-  mkdirSync(dir, { recursive: true });
-  const lines = [
-    JSON.stringify({
+): string {
+  return writeJsonlFile(path.join(sessionsDir, datePath), `rollout-2026-05-03T21-12-13-${uuid}.jsonl`, [
+    {
       timestamp: "2026-05-03T21:12:13Z",
       type: "session_meta",
       payload: { id: uuid, cwd, cli_version: "0.143.0", originator: "cli" },
-    }),
-    JSON.stringify({ timestamp: "2026-05-03T21:12:20Z", type: "event", payload: {} }),
-  ];
-  writeFileSync(path.join(dir, `rollout-2026-05-03T21-12-13-${uuid}.jsonl`), lines.join("\n") + "\n");
+    },
+    { timestamp: "2026-05-03T21:12:20Z", type: "event", payload: {} },
+  ]);
 }
