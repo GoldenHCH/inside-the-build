@@ -63,8 +63,9 @@ export function renderSessionData(summary: ExtractSummary, opts: FormatOptions =
  * Three outcomes, deliberately not two. "Nothing to render" splits into a candidate with
  * no prior work and a candidate whose every session failed to parse; they are identical
  * to this function and opposite to a human, so they get different instructions. Collapsing
- * them would let total format drift read as "did no work" — see `allUnreadableInstructions`.
- * Either way the agent is told plainly not to invent a report from nothing.
+ * them would let total format drift read as "did no work" — see
+ * `nothingToDescribeInstructions`. Either way the agent is told plainly not to invent a
+ * report from nothing.
  *
  * The footer instruction sits before the session data, not after it: the data runs to
  * ~20k lines on a real project, and a requirement buried past that is a requirement the

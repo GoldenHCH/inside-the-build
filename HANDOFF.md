@@ -3,8 +3,14 @@
 **State:** T1–T7 and T11 are done. 93 tests, 0 failures, typecheck clean. Work is
 committed (`t1`, `t3`, `t4`, `T5`, `t6`), 28 files tracked.
 
-**Remaining:** T8's eval layer (needs a judge model + API key), `/review` of
-`git diff 79a37d2..HEAD`, and one message to the design partner.
+**Remaining:** four review criticals below (self-id, timeline, footer-honesty, subagent
+guard), T8's eval layer (needs a judge model + API key), and one message to the design
+partner.
+
+**`/review` of `git diff 79a37d2..HEAD` ran (2026-07-17)** — 4 specialists + Codex
+cross-model, every finding verified by execution not inspection. See "## Review findings"
+below. One critical FIXED this pass (worktree trust-root escape); four criticals left open
+by explicit choice.
 
 **T8 unit layer / T9 / T10 are done** (2026-07-17). Each one overturned something this
 file previously asserted, all from 3-session samples or reasoning about a surface instead
@@ -16,6 +22,66 @@ any remaining unmeasured claim here:
 - **T10** — Claude Code's last record *does* carry a timestamp 67.8% of the time, not never.
 
 **T11 is already done** — see below before you plan work for it.
+
+---
+
+## Review findings (`/review`, 2026-07-17)
+
+4 specialists (testing, maintainability, security, performance) + a Codex cross-model
+pass, on `git diff 79a37d2..HEAD` (4,125 insertions / 31 files — the whole T3→T10 build,
+never independently reviewed until now). Every finding was verified by *running* it. 163
+tests green after this pass, up from 158.
+
+### Fixed this pass
+
+- **CRITICAL — worktree trust-root escape** (`src/sessions/resolve.ts`). `git worktree
+  list --porcelain` prints paths verbatim; parsing it line-by-line let a directory named
+  `proj\nworktree /victim` inject a second root, and let git's own `prunable` flag be
+  ignored. Verified end-to-end: swept **25 sessions from an unrelated project**, bypassing
+  both the home-dir guard (checked only `roots[0]`) and the 100-session cap. Fixed with
+  `-z` + NUL parsing, dropping `prunable` records, and widening the guard to every root.
+  Two regression tests in `test/safety.test.ts`.
+- **CRITICAL — citation verifier failed open on a blank session id** (`citations.ts`). A
+  receipt `(claude-code, )` verified clean because `"x".startsWith("")` is true. This was
+  T8 code from earlier the same day; three specialists found it independently. Gated + 3
+  tests.
+- **7 stale comments / a duplicated ratio formula** auto-fixed across `errors.ts`,
+  `types.ts`, `freshness.ts`, `render.ts`, `codex.ts`, `prompt.ts`, `footer.ts`.
+
+### Open — verified real, left for a decision
+
+1. **CRITICAL — self-identification falls through** (`freshness.ts:39`). When
+   `CLAUDE_CODE_SESSION_ID` is set but names a session not in the discovered set, the
+   mtime fallback picks a *real work session* as "self" and `excludeSelf` drops it from
+   the artifact. The existing test passes for the wrong reason (fixture is `/nonexistent`,
+   so `statSync` throws). Decide: should the mtime fallback run at all when the env var is
+   present-but-unmatched?
+2. **CRITICAL — the Timeline section is unsupported by its data** (`render.ts` /
+   `index.ts`). The prompt demands "a chronological walkthrough, in the order it
+   happened." `formatEvent` renders **no timestamp** (every event carries one, T4
+   extracted them for this), and sessions are ordered all-claude-then-all-codex by random
+   UUID filename. The writing agent will confabulate an order in a hiring document. Fix:
+   render timestamps and/or sort by first-activity.
+3. **CRITICAL — partial corruption reports as a healthy read** (`jsonl.ts` /
+   `footer.ts`). `readAllRecords` silently drops unparseable lines; a session keeps its
+   surviving events and the footer prints `1 read, 0 skipped` while a prompt vanished.
+   T10's whole premise is that the footer is the completeness signal. Fix: count dropped
+   lines and disclose them. Touches the tolerant-parse contract the TOCTOU design leans on.
+4. **INFORMATIONAL but a landmine — subagent transcripts** (`claude.ts:29`).
+   `findClaudeSessions` is non-recursive, so the 103 subagent transcripts under
+   `~/.claude/projects` (`<project>/<id>/subagents/agent-*.jsonl`) are skipped. That is
+   currently *correct*: they carry the project `cwd` (so they'd match) and 22 `type:user`
+   records with `origin` **absent**, and `isGenuineUserRecord` returns `true` when origin
+   is absent — so a recursive walk would render orchestrator instructions as `[N]
+   candidate: "..."`, attributing to the candidate words they never typed. It is right by
+   accident. The doc comment actively invites the "fix" by warning about missed dirs. Add
+   an explicit guard (skip `subagents/`, or require `origin.kind === "human"` for the
+   deep files) + a comment, so nobody makes the walk recursive and breaks it.
+
+### Suppressed (already-owned decisions, not new findings)
+
+Codex raised candidate tamper (delete/edit own transcripts) and prompt injection as P0s.
+Both are recorded, accepted decisions — see "Accepted deliberately" below. Not re-opened.
 
 ---
 

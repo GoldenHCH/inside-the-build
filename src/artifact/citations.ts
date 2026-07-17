@@ -201,6 +201,13 @@ export function resolveSession(
   tool: string,
   sessionId: string,
 ): { session: SessionExtract } | { matches: string[] } {
+  // A blank id names no session, and `"anything".startsWith("")` is true — so without
+  // this gate a receipt written `(claude-code, )` binds to whichever session happens to
+  // be the only one of that tool and verifies clean. Same degeneracy the empty-quote
+  // check guards against, on the other half of the reference. The whole point of the
+  // (tool, sessionId) pair is that it is checkable; an empty one is not.
+  if (sessionId.trim() === "") return { matches: [] };
+
   const candidates = summary.sessions.filter(
     (s) => s.session.tool === tool && (s.session.sessionId === sessionId || s.session.sessionId.startsWith(sessionId)),
   );

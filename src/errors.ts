@@ -35,9 +35,18 @@ export interface NotFreshError {
 }
 
 /**
- * Every reason this tool can fail outright. The single source of truth for what a
- * candidate sees — `resolve.ts`/`index.ts` construct `ProjectError`s mechanically as
- * they run, but the *wording* shown to a person lives only here (`describeError`).
+ * Every reason a submission is reported as failed or degraded.
+ *
+ * Not all of these stop the tool any more: since D3, `UnparseableSessions` no longer
+ * fails the call — `server.ts` proceeds and the footer discloses what was skipped, and
+ * `cli.ts` prints it as a warning. It stays in this union because it is still a thing a
+ * person must be told about, just not a refusal.
+ *
+ * Nor is this the only place candidate-facing wording lives: `RootTooBroad` and
+ * `TooManySessions` carry `detail` strings written for a candidate at their construction
+ * sites (`resolve.ts`, `sessions/index.ts`) and `describeError` passes them through. What
+ * `describeError` does own is the wording for everything whose raw detail is unfit to
+ * show — see its own comment.
  */
 export type SubmissionError = ProjectError | UnparseableSessionsError | NotFreshError;
 

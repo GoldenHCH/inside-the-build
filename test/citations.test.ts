@@ -185,6 +185,16 @@ describe("resolveSession", () => {
     expect(resolveSession(s, "claude-code", "deadbeef")).toEqual({ matches: [] });
   });
 
+  /**
+   * `"abc".startsWith("")` is true, so without an explicit gate a blank id binds to
+   * whichever session is the only one of that tool — a receipt naming no session at all
+   * verified clean. Found by review; the same degeneracy `empty-quote` already guards.
+   */
+  test("a blank id names no session and never resolves", () => {
+    expect(resolveSession(s, "claude-code", "")).toEqual({ matches: [] });
+    expect(resolveSession(s, "claude-code", "   ")).toEqual({ matches: [] });
+  });
+
   test("a prefix hitting two sessions is ambiguous, not silently the first", () => {
     const ambiguous = summary([
       extract([ev()], { sessionId: "abc111" }),
@@ -294,6 +304,28 @@ describe("verifyCitations", () => {
   test("a citation to a session that isn't in the extract is caught", () => {
     const report = verifyCitations(artifactWith('- **[1]** (claude-code, ffffffff): "add a null check"'), s);
     expect(report.issues[0]).toMatchObject({ kind: "unknown-session" });
+  });
+
+  /** A receipt naming no session cites nothing — it must not bind to the only session. */
+  test("a citation with a blank session id does not verify", () => {
+    const report = verifyCitations(
+      artifactWith('- **[1]** (claude-code,  ): "add a null check to the auth handler"'),
+      s,
+    );
+    expect(report.ok).toBe(false);
+    expect(report.issues[0]).toMatchObject({ kind: "unknown-session" });
+  });
+
+  /** An ambiguous prefix must be reported through verifyCitations, not silently resolved. */
+  test("an ambiguous prefix is reported, not resolved to the first match", () => {
+    const amb = summary([
+      extract([ev({ text: "shared text" })], { sessionId: "abc111" }),
+      extract([ev({ text: "shared text" })], { sessionId: "abc222" }),
+    ]);
+    const report = verifyCitations(artifactWith('- **[1]** (claude-code, abc): "shared text"'), amb);
+    expect(report.ok).toBe(false);
+    expect(report.issues[0]).toMatchObject({ kind: "ambiguous-session", matches: ["abc111", "abc222"] });
+    expect(describeCitationIssue(report.issues[0])).toContain("ambiguous");
   });
 
   test("a tool_use citation verifies against the tool name", () => {

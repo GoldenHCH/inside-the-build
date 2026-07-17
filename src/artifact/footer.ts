@@ -118,7 +118,9 @@ export function renderFooter(summary: ExtractSummary, ctx: FooterContext): strin
     (t): t is string => t !== undefined,
   );
 
-  const ratio = summary.totalRawBytes === 0 ? 0 : (summary.totalExtractBytes / summary.totalRawBytes) * 100;
+  // `summary.ratio`, not a re-derivation: extraction already computed exactly this
+  // (extract/index.ts) and the CLI reports that field. Two copies of one formula drift.
+  const ratio = summary.ratio * 100;
   const activity = lastActivityOf(summary);
 
   const lines = [

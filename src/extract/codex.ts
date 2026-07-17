@@ -6,8 +6,10 @@ import type { ExtractEvent, ExtractionOutcome } from "./types.js";
 /**
  * Extract signal from a Codex session.
  *
- * Verified on all 66 real rollouts on this machine (`.type`/`.payload.type` distributions
- * counted, not guessed) — Codex logs conversation content on two parallel tracks:
+ * Verified on every real rollout on this machine — `.type`/`.payload.type` distributions
+ * counted, not guessed. (66 rollouts when these were counted; the corpus has since grown
+ * to 68, which is the figure `provenance.ts` and HANDOFF.md cite. Same corpus, measured
+ * at different times.) Codex logs conversation content on two parallel tracks:
  *
  *   response_item  →  raw API items: message (role+content blocks, incl. a "developer"
  *                      role we don't want), reasoning, function_call / function_call_output,

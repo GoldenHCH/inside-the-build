@@ -63,10 +63,12 @@ export interface FreshnessCheck {
 /**
  * Is the session invoking this tool fresh?
  *
- * If self can't be identified at all (only possible when `sessions` is empty — nothing
- * was found under the resolved root, including the invocation itself), there's nothing
- * to measure staleness against, so this reports fresh by default: an empty result isn't
- * a loaded-context risk.
+ * If self can't be identified at all, there's nothing to measure staleness against, so
+ * this reports fresh by default: an empty result isn't a loaded-context risk. That
+ * happens two ways — `sessions` is empty (nothing under the resolved root, including the
+ * invocation itself), or every `statSync` in the mtime fallback threw, which is the
+ * file-vanished race `errors.ts` documents. Note the second case also means `excludeSelf`
+ * has nothing to remove, so the invoking session gets extracted into the artifact.
  */
 export function checkFreshness(
   sessions: SessionRef[],

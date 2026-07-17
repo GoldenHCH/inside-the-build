@@ -82,8 +82,10 @@ export interface SessionExtract {
   /**
    * Raw parsed records from the session file, BEFORE content filtering (isMeta/origin/
    * thinking/tool-result exclusions etc.) — i.e. `readAllRecords(file).length`, not
-   * `events.length`. Zero here despite non-trivial `rawBytes` means the file couldn't
-   * be parsed as JSONL at all (format drift); zero `events` with a healthy
+   * `events.length`. Zero here despite non-trivial `rawBytes` means the file changed
+   * between discovery and extraction (a TOCTOU race) — NOT format drift, which
+   * `UnparseableSessionsError` in `src/errors.ts` explains is unreachable here because
+   * discovery and extraction share one parser. Zero `events` with a healthy
    * `recordCount` just means nothing in a well-formed file happened to be extractable
    * signal, which is legitimate. The two are different failure classes — see
    * `src/errors.ts`'s `detectUnparseableSessions`.

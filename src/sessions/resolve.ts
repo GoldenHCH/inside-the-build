@@ -35,19 +35,60 @@ function canonical(p: string): string {
 }
 
 /**
- * `git worktree list --porcelain` emits blank-line-separated records:
+ * `git worktree list --porcelain -z` emits NUL-separated attribute lines, with an empty
+ * attribute (a bare `\0`) between records:
  *
- *   worktree /Users/me/Desktop/AI LMS
- *   HEAD 0939e4d1a2a...
- *   branch refs/heads/Golden
+ *   worktree /Users/me/Desktop/AI LMS\0HEAD 0939…\0branch refs/heads/Golden\0\0
+ *   worktree /Users/me/Desktop/AI LMS/.claude/worktrees/canvas-…\0HEAD 98ac…\0detached\0\0
  *
- *   worktree /Users/me/Desktop/AI LMS/.claude/worktrees/canvas-imports-427db3
- *   HEAD 98ac6e4b821...
- *   detached
- *
- * We only want the `worktree ` lines.
+ * `-z`, not the newline form, on purpose — and this is a security boundary, not a style
+ * choice. git prints worktree paths verbatim, so a directory whose *name* contains
+ * `\nworktree /some/other/project` injects a second, attacker-chosen root into
+ * newline-parsed output; that root's sessions then land in a stranger's hiring artifact.
+ * git's own man page says to combine `--porcelain` with `-z` for exactly this reason
+ * ("makes it possible to parse the output when a worktree path contains a newline"). A
+ * path cannot contain a NUL, so `-z` closes the injection entirely.
  */
 const WORKTREE_PREFIX = "worktree ";
+
+/** One parsed `git worktree list` record: its path, and whether git flagged it prunable. */
+interface WorktreeRecord {
+  path: string;
+  prunable: boolean;
+}
+
+/**
+ * Parse `-z` porcelain into whole records, not a grep for `worktree ` lines.
+ *
+ * Splitting on NUL yields attribute tokens with an empty token between records. We
+ * accumulate a record's attributes until the empty token, so `prunable` (git's own flag
+ * for a registration pointing at a non-existent location) travels WITH its worktree path
+ * instead of being discarded. A prefix-grep would trust a path git is actively telling us
+ * is bogus — the second half of the same trust-root escape the newline injection opens.
+ */
+function parseWorktrees(stdout: string): WorktreeRecord[] {
+  const records: WorktreeRecord[] = [];
+  let path: string | undefined;
+  let prunable = false;
+
+  const flush = () => {
+    if (path !== undefined) records.push({ path, prunable });
+    path = undefined;
+    prunable = false;
+  };
+
+  for (const attr of stdout.split("\0")) {
+    if (attr === "") {
+      flush();
+      continue;
+    }
+    if (attr.startsWith(WORKTREE_PREFIX)) path = attr.slice(WORKTREE_PREFIX.length);
+    else if (attr === "prunable" || attr.startsWith("prunable ")) prunable = true;
+  }
+  flush(); // in case the final record isn't terminated by an empty token
+
+  return records;
+}
 
 /**
  * Resolve the project a session-submission is being made for.
@@ -73,7 +114,7 @@ export function resolveProject(
 
   let stdout: string;
   try {
-    stdout = execFileSync("git", ["-C", cwd, "worktree", "list", "--porcelain"], {
+    stdout = execFileSync("git", ["-C", cwd, "worktree", "list", "--porcelain", "-z"], {
       encoding: "utf8",
       stdio: ["ignore", "pipe", "pipe"],
     });
@@ -88,13 +129,14 @@ export function resolveProject(
     };
   }
 
-  // slice(), never split(): these paths contain spaces. `/Users/me/Desktop/AI LMS`
-  // whitespace-split on field 2 yields `/Users/me/Desktop/AI`, which then matches
-  // nothing and produces an empty artifact with no error anywhere.
-  const roots = stdout
-    .split("\n")
-    .filter((line) => line.startsWith(WORKTREE_PREFIX))
-    .map((line) => canonical(line.slice(WORKTREE_PREFIX.length)));
+  // Drop prunable records before they become roots: git flags a worktree `prunable` when
+  // its registration points at a location that no longer exists, and trusting that path
+  // widens the match set to whatever the stale (or planted) `.git/worktrees/<id>/gitdir`
+  // names. Fires without an attacker, too — a worktree whose directory was deleted leaves
+  // a lingering prunable entry that would otherwise silently pull in unrelated sessions.
+  const roots = parseWorktrees(stdout)
+    .filter((w) => !w.prunable)
+    .map((w) => canonical(w.path));
 
   const mainRoot = roots[0];
   if (mainRoot === undefined) {
@@ -109,23 +151,27 @@ export function resolveProject(
   }
 
   // Cheap check, runs before any session enumeration on purpose: if the home directory
-  // falls at or under mainRoot, this "project" is actually the user's whole machine.
+  // falls at or under ANY resolved root, this "project" reaches the user's whole machine.
   // That's the yadm/dotfiles-as-git-repo scenario the outside voice flagged — a real
   // project git-inits $HOME and every Claude Code / Codex session ever recorded matches.
   // Refused unconditionally, regardless of how many sessions happen to be under it: the
-  // semantic is wrong even in the lucky case where the count is small. Reuses
-  // `isUnderAnyRoot`'s canonical, symlink-aware, prefix-safe comparison — this is the
-  // same "is A at-or-under B" question `isUnderAnyRoot` already answers, just asked with
-  // the home directory as the candidate instead of a session's cwd.
-  if (isUnderAnyRoot(homeDir, [mainRoot]) !== undefined) {
+  // semantic is wrong even in the lucky case where the count is small.
+  //
+  // Every root, not just `mainRoot`: `findSessions` matches against the full `roots`
+  // array, so a guard that inspected only roots[0] left every linked worktree unchecked —
+  // exactly the gap a worktree escape exploits, escalating a non-primary root all the way
+  // to $HOME while the honest roots[0] sails past. The guard must cover the same set the
+  // matcher walks. Reuses `isUnderAnyRoot`'s canonical, symlink-aware, prefix-safe compare.
+  const overBroad = roots.find((root) => isUnderAnyRoot(homeDir, [root]) !== undefined);
+  if (overBroad !== undefined) {
     return {
       ok: false,
       error: {
         kind: "RootTooBroad",
         cwd,
-        root: mainRoot,
+        root: overBroad,
         detail:
-          `Resolved project root '${mainRoot}' is your home directory (or an ` +
+          `Resolved project root '${overBroad}' is your home directory (or an ` +
           `ancestor of it). Refusing — this would include every Claude Code / Codex ` +
           `session on this machine, not just this take-home.`,
       },

@@ -142,9 +142,8 @@ ${footer}`;
 /** Shown instead of the instructions above when there's no session data to describe. */
 export const NO_SESSIONS_INSTRUCTIONS = `# Take-home process artifact — no session data found
 
-No Claude Code or Codex sessions were found for this project after the checks above
-ran. Do not write a process artifact and do not invent one — there is nothing to
-describe.
+No Claude Code or Codex sessions were found for this project.
+Do not write a process artifact and do not invent one — there is nothing to describe.
 
 Tell the candidate plainly: no session data was found under this project, so no
 artifact could be generated. Suggest they confirm they're running this from the
