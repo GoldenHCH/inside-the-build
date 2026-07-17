@@ -1,5 +1,6 @@
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import type { CallToolResult } from "@modelcontextprotocol/sdk/types.js";
+import { footerContext } from "../artifact/footer.js";
 import { renderArtifactPrompt } from "../artifact/render.js";
 import { describeError, detectUnparseableSessions } from "../errors.js";
 import { extractSessions } from "../extract/index.js";
@@ -67,7 +68,7 @@ export function createServer(opts: ServerOptions = {}): McpServer {
       }
 
       return {
-        content: [{ type: "text", text: renderArtifactPrompt(extraction) }],
+        content: [{ type: "text", text: renderArtifactPrompt(extraction, footerContext()) }],
       };
     },
   );

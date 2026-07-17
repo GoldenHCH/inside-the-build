@@ -1,5 +1,6 @@
 #!/usr/bin/env node
 import path from "node:path";
+import { footerContext } from "./artifact/footer.js";
 import { formatEvent, renderArtifactPrompt } from "./artifact/render.js";
 import { describeError, detectUnparseableSessions } from "./errors.js";
 import { extractSessions } from "./extract/index.js";
@@ -58,7 +59,7 @@ function main(): number {
       return 1;
     }
 
-    const rendered = renderArtifactPrompt(promptExtraction);
+    const rendered = renderArtifactPrompt(promptExtraction, footerContext());
     console.log(json ? JSON.stringify({ prompt: rendered }, null, 2) : rendered);
     return 0;
   }

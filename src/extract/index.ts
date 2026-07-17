@@ -5,6 +5,7 @@ import type { ExtractionOutcome, ExtractSummary, SessionExtract } from "./types.
 
 export { extractClaudeSession } from "./claude.js";
 export { extractCodexSession } from "./codex.js";
+export { readProvenance, readTimestamp, readToolVersion } from "./provenance.js";
 export type {
   ExtractEvent,
   ExtractionOutcome,
@@ -28,12 +29,20 @@ export function extractSession(session: SessionRef): ExtractionOutcome {
  */
 export function extractSessions(sessions: SessionRef[]): ExtractSummary {
   const perSession: SessionExtract[] = sessions.map((session) => {
-    const { events, recordCount } = extractSession(session);
+    const { events, recordCount, toolVersion, lastActivity } = extractSession(session);
     const extractBytes = events.reduce(
       (n, e) => n + byteLength(e.text) + byteLength(e.toolName),
       0,
     );
-    return { session, events, rawBytes: session.sizeBytes, extractBytes, recordCount };
+    return {
+      session,
+      events,
+      rawBytes: session.sizeBytes,
+      extractBytes,
+      recordCount,
+      ...(toolVersion !== undefined ? { toolVersion } : {}),
+      ...(lastActivity !== undefined ? { lastActivity } : {}),
+    };
   });
 
   const totalRawBytes = perSession.reduce((n, s) => n + s.rawBytes, 0);

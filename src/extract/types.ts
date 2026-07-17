@@ -40,6 +40,33 @@ export interface ExtractionOutcome {
   events: ExtractEvent[];
   /** `readAllRecords(file).length` — see `SessionExtract.recordCount`. */
   recordCount: number;
+  /**
+   * The version of the tool that *produced this session* — Claude Code's `version`,
+   * Codex's `payload.cli_version`. Read from the records, never from the installed
+   * binary: measured on this machine, real sessions carry 11 distinct Claude Code
+   * versions and 12 distinct Codex versions, and a Codex rollout reporting
+   * `0.133.0-alpha.1` sat next to an installed `0.144.5`. Stamping what's installed now
+   * would describe the reader's machine, not the work.
+   *
+   * Undefined when no record carries it: 145/149 real Claude Code sessions have it
+   * (97.3%), 68/68 Codex (100%).
+   */
+  toolVersion?: string;
+  /**
+   * The latest timestamp on any record — when the candidate last touched this session.
+   *
+   * Taken as the max over all records rather than off the last record, because the last
+   * record is not reliable: measured across every real session on this machine, only
+   * 101/149 (67.8%) of Claude Code sessions carry a timestamp on their final record,
+   * versus 68/68 Codex. (A 3-session sample suggested Claude Code *never* did; it drew
+   * three of the 32%.) A `tail -1` rule would therefore look correct two thirds of the
+   * time and silently return nothing for the rest.
+   *
+   * Free to compute: both extractors already hold every record via `readAllRecords`, so
+   * this needs no tail-reader and no second pass. Undefined only when a session carries
+   * no timestamp anywhere — 1 of 149 real Claude Code sessions, 0 of 68 Codex.
+   */
+  lastActivity?: string;
 }
 
 export interface SessionExtract {
@@ -48,6 +75,10 @@ export interface SessionExtract {
   rawBytes: number;
   /** Sum of the utf8 byte length of every event's `text`/`toolName`. */
   extractBytes: number;
+  /** See `ExtractionOutcome.toolVersion` — the version that produced this session. */
+  toolVersion?: string;
+  /** See `ExtractionOutcome.lastActivity` — max timestamp across the session's records. */
+  lastActivity?: string;
   /**
    * Raw parsed records from the session file, BEFORE content filtering (isMeta/origin/
    * thinking/tool-result exclusions etc.) — i.e. `readAllRecords(file).length`, not

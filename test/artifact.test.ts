@@ -4,6 +4,9 @@ import { ARTIFACT_INSTRUCTIONS, NO_SESSIONS_INSTRUCTIONS } from "../src/artifact
 import type { ExtractEvent, ExtractSummary, SessionExtract } from "../src/extract/index.js";
 import type { SessionRef } from "../src/sessions/types.js";
 
+/** Pinned so the rendered prompt is a pure function of its inputs in tests. */
+const CTX = { pluginVersion: "9.9.9", generatedAt: "2026-07-17T00:00:00Z" };
+
 function session(overrides: Partial<SessionRef> = {}): SessionRef {
   return {
     tool: "claude-code",
@@ -17,7 +20,7 @@ function session(overrides: Partial<SessionRef> = {}): SessionRef {
 }
 
 function extract(events: ExtractEvent[], sessionOverrides: Partial<SessionRef> = {}): SessionExtract {
-  return { session: session(sessionOverrides), events, rawBytes: 1000, extractBytes: 100 };
+  return { session: session(sessionOverrides), events, rawBytes: 1000, extractBytes: 100, recordCount: 10 };
 }
 
 function summary(sessions: SessionExtract[]): ExtractSummary {
@@ -111,19 +114,19 @@ describe("renderArtifactPrompt", () => {
     const s = extract([{ tool: "claude-code", sessionId: "x", seq: 0, kind: "prompt", text: "hello" }], {
       sessionId: "x",
     });
-    const rendered = renderArtifactPrompt(summary([s]));
+    const rendered = renderArtifactPrompt(summary([s]), CTX);
     expect(rendered).toContain(ARTIFACT_INSTRUCTIONS.trim());
     expect(rendered.indexOf("Take-home process artifact")).toBeLessThan(rendered.indexOf("## Session data"));
     expect(rendered.indexOf("## Session data")).toBeLessThan(rendered.indexOf("Session: claude-code / x"));
   });
 
   test("empty extraction (no sessions): the no-fabrication instructions, verbatim, nothing else", () => {
-    expect(renderArtifactPrompt(summary([]))).toBe(NO_SESSIONS_INSTRUCTIONS);
+    expect(renderArtifactPrompt(summary([]), CTX)).toBe(NO_SESSIONS_INSTRUCTIONS);
   });
 
   test("empty extraction (sessions present but zero events each): same no-fabrication path", () => {
     const empty = extract([], { sessionId: "a" });
-    expect(renderArtifactPrompt(summary([empty]))).toBe(NO_SESSIONS_INSTRUCTIONS);
+    expect(renderArtifactPrompt(summary([empty]), CTX)).toBe(NO_SESSIONS_INSTRUCTIONS);
   });
 
   test("a correction stays legible end to end: both sides of it survive into the rendered prompt, in order, untruncated", () => {
@@ -141,7 +144,7 @@ describe("renderArtifactPrompt", () => {
       ],
       { sessionId: "c" },
     );
-    const rendered = renderArtifactPrompt(summary([s]));
+    const rendered = renderArtifactPrompt(summary([s]), CTX);
     expect(rendered).toContain(longReply); // full text, not truncated — a citation needs to match verbatim
     expect(rendered).toContain("No, that's wrong — use approach B instead.");
     expect(rendered.indexOf(longReply)).toBeLessThan(

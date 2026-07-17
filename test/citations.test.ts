@@ -351,7 +351,7 @@ describe("verifyCitations", () => {
   test("round-trip: a quote copied from the rendered prompt verifies", () => {
     const text = "No, that's wrong — use approach B instead.\n\nUse the middleware, not the handler.";
     const round = summary([extract([ev({ kind: "prompt", text })], { sessionId: "abc123" })]);
-    const rendered = renderArtifactPrompt(round);
+    const rendered = renderArtifactPrompt(round, { pluginVersion: "9.9.9", generatedAt: "2026-07-17T00:00:00Z" });
     expect(rendered).toContain(text); // T6 renders it untruncated...
 
     const report = verifyCitations(artifactWith(`- **[1]** (claude-code, abc123): "${text}"`), round);

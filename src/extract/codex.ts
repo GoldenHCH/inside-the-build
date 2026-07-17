@@ -1,5 +1,6 @@
 import { nonEmptyString, readAllRecords } from "../sessions/jsonl.js";
 import type { SessionRef } from "../sessions/types.js";
+import { readProvenance } from "./provenance.js";
 import type { ExtractEvent, ExtractionOutcome } from "./types.js";
 
 /**
@@ -70,7 +71,7 @@ export function extractCodexSession(session: SessionRef): ExtractionOutcome {
     // conversation content. Skip.
   });
 
-  return { events, recordCount: records.length };
+  return { events, recordCount: records.length, ...readProvenance(records) };
 }
 
 /**

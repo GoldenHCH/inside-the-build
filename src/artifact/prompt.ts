@@ -74,6 +74,26 @@ and present it as a quote. Do not write a quote you can't point to. If you can't
 real text to quote for a claim, don't make that claim.
 `;
 
+/**
+ * The instruction that carries T10's diagnostic footer into the finished artifact.
+ *
+ * Nothing can append the footer after the fact: the candidate's own agent writes the
+ * document, and the founder never sees it (that's the whole architecture). So the footer
+ * has to be handed over as text to reproduce, and it has to be reproduced exactly — the
+ * numbers in it are the only observability that exists, and an agent that "helpfully"
+ * rounds or restates them destroys the signal it carries.
+ */
+export function footerInstructions(footer: string): string {
+  return `## Required footer
+
+End the document with exactly this block, copied character for character. Do not reword
+it, reformat it, recalculate anything in it, or leave it out — it records which tool
+versions produced these sessions, how much was read, and what was skipped. The hiring
+team has no other way to know any of that.
+
+${footer}`;
+}
+
 /** Shown instead of the instructions above when there's no session data to describe. */
 export const NO_SESSIONS_INSTRUCTIONS = `# Take-home process artifact — no session data found
 

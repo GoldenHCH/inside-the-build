@@ -1,5 +1,6 @@
 import type { ExtractEvent, ExtractSummary, SessionExtract } from "../extract/index.js";
-import { ARTIFACT_INSTRUCTIONS, NO_SESSIONS_INSTRUCTIONS } from "./prompt.js";
+import { renderFooter, type FooterContext } from "./footer.js";
+import { ARTIFACT_INSTRUCTIONS, footerInstructions, NO_SESSIONS_INSTRUCTIONS } from "./prompt.js";
 
 export interface FormatOptions {
   /** Truncate text to this many chars (with an ellipsis). Omit for full, untruncated text. */
@@ -57,10 +58,15 @@ export function renderSessionData(summary: ExtractSummary, opts: FormatOptions =
  * Explicit no-fabrication branch: if nothing survived extraction (candidate used a tool
  * this project doesn't read, or genuinely has no prior work), the agent is told plainly
  * to say so rather than invent a report from nothing.
+ *
+ * The footer instruction sits before the session data, not after it: the data runs to
+ * ~20k lines on a real project, and a requirement buried past that is a requirement the
+ * writing agent will skip.
  */
-export function renderArtifactPrompt(summary: ExtractSummary): string {
+export function renderArtifactPrompt(summary: ExtractSummary, ctx: FooterContext): string {
   const withEvents = summary.sessions.filter((s) => s.events.length > 0);
   if (withEvents.length === 0) return NO_SESSIONS_INSTRUCTIONS;
 
-  return `${ARTIFACT_INSTRUCTIONS}\n## Session data\n\n${renderSessionData(summary)}\n`;
+  const footer = footerInstructions(renderFooter(summary, ctx));
+  return `${ARTIFACT_INSTRUCTIONS}\n${footer}\n## Session data\n\n${renderSessionData(summary)}\n`;
 }
