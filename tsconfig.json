@@ -1,0 +1,27 @@
+{
+  "compilerOptions": {
+    "target": "ES2022",
+    "lib": ["ES2022"],
+    "module": "NodeNext",
+    "moduleResolution": "NodeNext",
+
+    "strict": true,
+    "noUncheckedIndexedAccess": true,
+    "noImplicitOverride": true,
+    "exactOptionalPropertyTypes": true,
+    "verbatimModuleSyntax": true,
+
+    "rootDir": "src",
+    "outDir": "dist",
+    "declaration": true,
+    "sourceMap": true,
+    "skipLibCheck": true,
+
+    // Node-compat rule: `src/` is what candidates run under plain `node` via npx.
+    // Pinning types to node only means a bun-only API is a compile error here, not a
+    // runtime surprise on someone else's machine. Tests live outside `include` and run
+    // under bun, which handles TS natively.
+    "types": ["node"]
+  },
+  "include": ["src/**/*"]
+}

@@ -1,0 +1,27 @@
+{
+  "name": "takehome-sessions",
+  "version": "0.1.0",
+  "description": "Finds the Claude Code and Codex sessions a candidate produced while working on a take-home.",
+  "type": "module",
+  "engines": {
+    "node": ">=20"
+  },
+  "bin": {
+    "takehome-sessions": "./dist/cli.js"
+  },
+  "files": [
+    "dist"
+  ],
+  "scripts": {
+    "build": "tsc",
+    "test": "bun test",
+    "dev": "bun run src/cli.ts",
+    "smoke": "npm run build && node dist/cli.js",
+    "typecheck": "tsc --noEmit"
+  },
+  "devDependencies": {
+    "@types/bun": "^1.2.0",
+    "@types/node": "^22.10.0",
+    "typescript": "^5.7.0"
+  }
+}
