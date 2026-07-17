@@ -1,6 +1,11 @@
 import type { ExtractEvent, ExtractSummary, SessionExtract } from "../extract/index.js";
-import { renderFooter, type FooterContext } from "./footer.js";
-import { ARTIFACT_INSTRUCTIONS, footerInstructions, NO_SESSIONS_INSTRUCTIONS } from "./prompt.js";
+import { renderFooter, skippedSessions, type FooterContext } from "./footer.js";
+import {
+  ARTIFACT_INSTRUCTIONS,
+  footerInstructions,
+  NO_SESSIONS_INSTRUCTIONS,
+  nothingToDescribeInstructions,
+} from "./prompt.js";
 
 export interface FormatOptions {
   /** Truncate text to this many chars (with an ellipsis). Omit for full, untruncated text. */
@@ -55,9 +60,11 @@ export function renderSessionData(summary: ExtractSummary, opts: FormatOptions =
  * citation quoting a chopped-off "…" would fail the grounding rule's verbatim
  * requirement, so unlike the CLI's debug view, nothing here is length-limited.
  *
- * Explicit no-fabrication branch: if nothing survived extraction (candidate used a tool
- * this project doesn't read, or genuinely has no prior work), the agent is told plainly
- * to say so rather than invent a report from nothing.
+ * Three outcomes, deliberately not two. "Nothing to render" splits into a candidate with
+ * no prior work and a candidate whose every session failed to parse; they are identical
+ * to this function and opposite to a human, so they get different instructions. Collapsing
+ * them would let total format drift read as "did no work" — see `allUnreadableInstructions`.
+ * Either way the agent is told plainly not to invent a report from nothing.
  *
  * The footer instruction sits before the session data, not after it: the data runs to
  * ~20k lines on a real project, and a requirement buried past that is a requirement the
@@ -65,7 +72,18 @@ export function renderSessionData(summary: ExtractSummary, opts: FormatOptions =
  */
 export function renderArtifactPrompt(summary: ExtractSummary, ctx: FooterContext): string {
   const withEvents = summary.sessions.filter((s) => s.events.length > 0);
-  if (withEvents.length === 0) return NO_SESSIONS_INSTRUCTIONS;
+  if (withEvents.length === 0) {
+    if (summary.sessions.length === 0) return NO_SESSIONS_INSTRUCTIONS;
+    const skipped = skippedSessions(summary);
+    return nothingToDescribeInstructions(
+      {
+        found: summary.sessions.length,
+        unparseable: skipped.filter((s) => s.reason === "unparseable").length,
+        noSignal: skipped.filter((s) => s.reason === "no-signal").length,
+      },
+      renderFooter(summary, ctx),
+    );
+  }
 
   const footer = footerInstructions(renderFooter(summary, ctx));
   return `${ARTIFACT_INSTRUCTIONS}\n${footer}\n## Session data\n\n${renderSessionData(summary)}\n`;

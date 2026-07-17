@@ -3,8 +3,8 @@
 **State:** T1–T7 and T11 are done. 93 tests, 0 failures, typecheck clean. Work is
 committed (`t1`, `t3`, `t4`, `T5`, `t6`), 28 files tracked.
 
-**Remaining:** T8's eval layer (needs a judge model + API key), the T7-softening call in
-T10's section, `/review` of `git diff 79a37d2..HEAD`, and one message to the design partner.
+**Remaining:** T8's eval layer (needs a judge model + API key), `/review` of
+`git diff 79a37d2..HEAD`, and one message to the design partner.
 
 **T8 unit layer / T9 / T10 are done** (2026-07-17). Each one overturned something this
 file previously asserted, all from 3-session samples or reasoning about a surface instead
@@ -281,11 +281,23 @@ the artifact. So `prompt.ts`'s `footerInstructions()` hands over the exact block
 requires it verbatim, placed *before* the ~20k lines of session data (a requirement after
 them is a requirement that gets skipped).
 
-**Still open — the T7 softening.** `server.ts` still hard-stops the whole call when any
-session is unparseable. The footer now exists and reports `N skipped (M unparseable)`, so
-the "never silently partial" objection is answered — partial is no longer silent. Flipping
-it to "proceed but flag" is a behaviour change the CEO review settled the other way, so it
-is left for a human call rather than taken unilaterally.
+**T7 softened — decided (D3, 2026-07-17): proceed but flag.** `server.ts` no longer
+hard-stops when a session is unparseable; `cli.ts --prompt` follows it, since that view
+promises to mirror the real contract. The footer reports `N read, M skipped (M
+unparseable)` on every artifact, so "never silently partial" is satisfied — partial is no
+longer silent, which is what that objection was about. The person holding the failure is a
+job applicant on a deadline, and one file losing a TOCTOU race no longer costs them their
+whole submission. Covered by a real-protocol test in `test/mcp.test.ts`.
+
+**A trap that softening created, and how it's handled.** Removing the stop alone would
+have made total drift *worse*: with every session unparseable, `renderArtifactPrompt` fell
+into `NO_SESSIONS_INSTRUCTIONS`, which says "no sessions were found" and tells the
+candidate to check they're in the right directory — turning format drift into "this
+candidate did no prior work". `renderArtifactPrompt` now has a third branch
+(`nothingToDescribeInstructions`) that names the real reason, and keeps *unparseable*
+("a fault in this tool — NOT evidence the candidate did no work") apart from *no-signal*
+("parsed cleanly, nothing to describe"), because claiming a clean file couldn't be read is
+just a quieter false claim.
 
 ---
 

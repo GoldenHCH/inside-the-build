@@ -94,6 +94,51 @@ team has no other way to know any of that.
 ${footer}`;
 }
 
+/**
+ * Sessions were found, and none of them yielded anything describable.
+ *
+ * A distinct branch from `NO_SESSIONS_INSTRUCTIONS` because the two are identical to the
+ * renderer and opposite to a person. "No sessions found" tells the candidate to check
+ * they're in the right directory — actively wrong advice when 25 sessions were found and
+ * every one failed to parse, and it would turn total format drift into "this candidate did
+ * no prior work", the single worst thing this tool could assert about someone.
+ *
+ * The two reasons are kept apart inside it for the same reason: a file that couldn't be
+ * parsed is a fault in the tool, while a file that parsed cleanly with no prompts or
+ * replies in it genuinely has nothing to describe. Saying "couldn't be read" about the
+ * second would be a different false claim, just a quieter one.
+ */
+export function nothingToDescribeInstructions(
+  counts: { found: number; unparseable: number; noSignal: number },
+  footer: string,
+): string {
+  const { found, unparseable, noSignal } = counts;
+  const reasons = [
+    unparseable > 0
+      ? `- ${unparseable} could not be parsed at all. That is a fault in this tool or in the ` +
+        `session files — it is NOT evidence the candidate did no work, and must not be described as such.`
+      : undefined,
+    noSignal > 0
+      ? `- ${noSignal} parsed cleanly but contained no prompts, replies, or tool calls to describe.`
+      : undefined,
+  ].filter((r): r is string => r !== undefined);
+
+  return `# Take-home process artifact — sessions found, nothing to describe
+
+${found} Claude Code / Codex session${found === 1 ? " was" : "s were"} found for this
+project, and none of them yielded describable activity:
+
+${reasons.join("\n")}
+
+Do not write a process artifact and do not invent one — there is nothing to describe.
+
+Tell the candidate plainly what the list above says, so they can tell a tool failure apart
+from an empty session. Reproduce the block below verbatim so the hiring team sees the same
+numbers you did.
+
+${footer}`;
+}
+
 /** Shown instead of the instructions above when there's no session data to describe. */
 export const NO_SESSIONS_INSTRUCTIONS = `# Take-home process artifact — no session data found
 

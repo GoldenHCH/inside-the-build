@@ -47,18 +47,11 @@ function main(): number {
 
   // --prompt shows exactly what the MCP tool would hand the writing agent — the real
   // artifact of T6 — and nothing else, since wrapping it in the usual summary would
-  // bury the thing being checked. Mirrors the real tool's contract exactly, including
-  // the UnparseableSessions hard-stop, rather than a debug-only softened version.
+  // bury the thing being checked. Mirrors the real tool's contract exactly rather than a
+  // debug-only variant, so it follows `server.ts` in proceeding-and-flagging instead of
+  // hard-stopping on unparseable sessions (D3): the footer discloses what was skipped.
   if (showPrompt) {
     const promptExtraction = extractSessions(sessions);
-    const unparseable = detectUnparseableSessions(promptExtraction);
-    if (unparseable.length > 0) {
-      const message = describeError({ kind: "UnparseableSessions", sessions: unparseable });
-      if (json) console.log(JSON.stringify({ ok: false, error: message }, null, 2));
-      else console.error(message);
-      return 1;
-    }
-
     const rendered = renderArtifactPrompt(promptExtraction, footerContext());
     console.log(json ? JSON.stringify({ prompt: rendered }, null, 2) : rendered);
     return 0;

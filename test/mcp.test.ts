@@ -166,6 +166,37 @@ describe("MCP server — submit_takehome (real protocol, InMemoryTransport)", ()
     expect(rendered).not.toContain("self-session"); // the invoking session was excluded
   });
 
+  /**
+   * D3 (2026-07-17): this used to hard-stop the whole call if any session was
+   * unparseable. T10's footer now discloses what was skipped on every artifact, so a
+   * partial view is no longer a silent one — and refusing to emit anything because one
+   * file lost a race cost a candidate their whole submission.
+   */
+  test("one unparseable session: still produces the artifact, and the footer flags the skip", async () => {
+    const projectsDir = path.join(tmp, "claude-projects");
+    const sessionsDir = path.join(tmp, "codex-sessions");
+
+    writeClaudeSession(projectsDir, "-proj-a", "prior-work", repo);
+    writeClaudeSession(projectsDir, "-proj-b", "self-session", repo);
+
+    // A session healthy at discovery whose bytes parse to nothing — the TOCTOU race that
+    // is the only real trigger for this (see errors.ts / T7).
+    const broken = path.join(projectsDir, "-proj-c");
+    mkdirSync(broken, { recursive: true });
+    writeFileSync(path.join(broken, "broken.jsonl"), "x".repeat(400));
+
+    process.chdir(repo);
+    process.env.CLAUDE_CODE_SESSION_ID = "self-session";
+
+    const client = await connectedClient({ projectsDir, sessionsDir });
+    const result = await client.callTool({ name: TOOL_NAME, arguments: {} });
+
+    expect(result.isError).toBeFalsy(); // proceeds — no hard stop
+    const rendered = (result.content as Array<{ type: string; text: string }>)[0]?.text ?? "";
+    expect(rendered).toContain("prior-work"); // the readable work still gets described
+    expect(rendered).toContain("skipped"); // ...and the footer says something was not
+  });
+
   test("stale self session: refuses with isError, tells the candidate to start fresh", async () => {
     const projectsDir = path.join(tmp, "claude-projects");
     const sessionsDir = path.join(tmp, "codex-sessions");

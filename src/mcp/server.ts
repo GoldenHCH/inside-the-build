@@ -2,7 +2,7 @@ import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import type { CallToolResult } from "@modelcontextprotocol/sdk/types.js";
 import { footerContext } from "../artifact/footer.js";
 import { renderArtifactPrompt } from "../artifact/render.js";
-import { describeError, detectUnparseableSessions } from "../errors.js";
+import { describeError } from "../errors.js";
 import { extractSessions } from "../extract/index.js";
 import { findSessions } from "../sessions/index.js";
 import { checkFreshness, excludeSelf } from "./freshness.js";
@@ -57,16 +57,16 @@ export function createServer(opts: ServerOptions = {}): McpServer {
       const sessions = excludeSelf(found.sessions, freshness.self);
       const extraction = extractSessions(sessions);
 
-      // Conservative for now: if ANY session can't be parsed, treat the whole call as
-      // failed rather than quietly proceeding with a partial view — Issue 10's "never
-      // silently partial." T10's diagnostic footer will likely soften this to "proceed,
-      // but flag what was skipped and why," once it exists to carry that transparency;
-      // until then, a hard stop is the only way to guarantee the candidate finds out.
-      const unparseable = detectUnparseableSessions(extraction);
-      if (unparseable.length > 0) {
-        return errorResult(describeError({ kind: "UnparseableSessions", sessions: unparseable }));
-      }
-
+      // Proceed, but flag what was skipped (D3, 2026-07-17). This used to hard-stop the
+      // whole call if any session failed to parse — Issue 10's "never silently partial."
+      // T10's footer now reports "N read, M skipped (M unparseable)" on every artifact,
+      // so a partial view is no longer a silent one, which is what that objection was
+      // actually about. The person holding the failure is a job applicant on a deadline,
+      // and refusing to emit anything because one file lost a race costs them their whole
+      // submission to protect against something the footer already discloses.
+      //
+      // Not silently partial, either: `renderArtifactPrompt` has a distinct branch for
+      // "sessions found, none readable" so total drift can never read as "did no work".
       return {
         content: [{ type: "text", text: renderArtifactPrompt(extraction, footerContext()) }],
       };

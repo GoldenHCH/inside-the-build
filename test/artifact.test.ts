@@ -124,9 +124,33 @@ describe("renderArtifactPrompt", () => {
     expect(renderArtifactPrompt(summary([]), CTX)).toBe(NO_SESSIONS_INSTRUCTIONS);
   });
 
-  test("empty extraction (sessions present but zero events each): same no-fabrication path", () => {
+  /**
+   * D3: "no sessions found" and "sessions found, none usable" are identical to the
+   * renderer and opposite to a person. Conflating them tells a candidate whose 25 sessions
+   * all failed to parse to go check they're in the right directory — and lets total format
+   * drift read as "did no work".
+   */
+  test("sessions present but zero events each is NOT the no-sessions path", () => {
     const empty = extract([], { sessionId: "a" });
-    expect(renderArtifactPrompt(summary([empty]), CTX)).toBe(NO_SESSIONS_INSTRUCTIONS);
+    const rendered = renderArtifactPrompt(summary([empty]), CTX);
+    expect(rendered).not.toBe(NO_SESSIONS_INSTRUCTIONS);
+    expect(rendered).toContain("sessions found, nothing to describe");
+    expect(rendered).toContain("Do not write a process artifact and do not invent one");
+  });
+
+  test("an unparseable session is named as a tool fault, not as the candidate's doing", () => {
+    const drift = { ...extract([], { sessionId: "a" }), recordCount: 0 };
+    const rendered = renderArtifactPrompt(summary([drift]), CTX);
+    expect(rendered).toContain("could not be parsed at all");
+    expect(rendered).toContain("NOT evidence the candidate did no work");
+  });
+
+  /** A session that parsed fine but held no signal was read fine — don't claim otherwise. */
+  test("a no-signal session is described as parsed-but-empty, not unreadable", () => {
+    const quiet = { ...extract([], { sessionId: "a" }), recordCount: 12 };
+    const rendered = renderArtifactPrompt(summary([quiet]), CTX);
+    expect(rendered).toContain("parsed cleanly but contained no prompts");
+    expect(rendered).not.toContain("could not be parsed at all");
   });
 
   test("a correction stays legible end to end: both sides of it survive into the rendered prompt, in order, untruncated", () => {
