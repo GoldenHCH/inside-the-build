@@ -1,11 +1,13 @@
 #!/usr/bin/env node
 import path from "node:path";
 import { findSessions } from "./sessions/index.js";
+import type { SessionRef } from "./sessions/types.js";
 
 /**
- * Debug entry point for T1. Not the product surface — that's the MCP server (T5).
+ * Debug entry point for T1/T3. Not the product surface — that's the MCP server (T5).
  * This exists so session selection can be eyeballed against real data, because the
- * failure it guards against (under-reporting) is invisible in the finished artifact.
+ * failures it guards against (under- and over-reporting) are invisible in the finished
+ * artifact.
  */
 function main(): number {
   const args = process.argv.slice(2);
@@ -17,10 +19,18 @@ function main(): number {
   if (!result.ok) {
     if (json) {
       console.log(JSON.stringify({ ok: false, error: result.error }, null, 2));
-    } else {
-      console.error(`${result.error.kind}: ${target}`);
-      console.error(`  ${result.error.detail.trim()}`);
+      return 1;
     }
+
+    console.error(`${result.error.kind}: ${target}`);
+    // TooManySessions carries the list on purpose — a bare refusal tells a human
+    // nothing they can act on. Show what would have been swept in before the reason.
+    if (result.error.kind === "TooManySessions" && result.error.sessions.length > 0) {
+      console.error("");
+      printSessionList(result.error.sessions, console.error);
+      console.error("");
+    }
+    console.error(`  ${result.error.detail.trim()}`);
     return 1;
   }
 
@@ -68,15 +78,21 @@ function main(): number {
 
   if (sessions.length > 0) {
     console.log("");
-    for (const s of sessions) {
-      console.log(
-        `  ${s.tool.padEnd(11)} ${(s.sizeBytes / 1024).toFixed(0).padStart(6)} KB  ${s.sessionId}`,
-      );
-      console.log(`  ${" ".repeat(11)} ${" ".repeat(9)}  ${s.cwd}`);
-    }
+    printSessionList(sessions);
   }
 
   return 0;
+}
+
+/** Shared by the success path and the TooManySessions refusal — same list, same shape. */
+function printSessionList(
+  sessions: SessionRef[],
+  print: (line: string) => void = console.log,
+): void {
+  for (const s of sessions) {
+    print(`  ${s.tool.padEnd(11)} ${(s.sizeBytes / 1024).toFixed(0).padStart(6)} KB  ${s.sessionId}`);
+    print(`  ${" ".repeat(11)} ${" ".repeat(9)}  ${s.cwd}`);
+  }
 }
 
 process.exit(main());

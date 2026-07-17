@@ -1,5 +1,6 @@
 import { execFileSync } from "node:child_process";
 import { realpathSync } from "node:fs";
+import os from "node:os";
 import path from "node:path";
 import type { ResolveResult } from "./types.js";
 
@@ -59,8 +60,17 @@ const WORKTREE_PREFIX = "worktree ";
  *
  * One call gives both things we need: entry[0] is the main root, and the full list is the
  * match set.
+ *
+ * Also refuses roots at or above the user's home directory — see the `RootTooBroad`
+ * check below. `homeDir` is injectable so tests can construct that scenario without
+ * touching the real machine's actual home directory.
  */
-export function resolveProject(cwd: string): ResolveResult {
+export function resolveProject(
+  cwd: string,
+  opts: { homeDir?: string } = {},
+): ResolveResult {
+  const homeDir = opts.homeDir ?? os.homedir();
+
   let stdout: string;
   try {
     stdout = execFileSync("git", ["-C", cwd, "worktree", "list", "--porcelain"], {
@@ -94,6 +104,30 @@ export function resolveProject(cwd: string): ResolveResult {
         kind: "NotAGitRepo",
         cwd,
         detail: "git worktree list returned no worktrees",
+      },
+    };
+  }
+
+  // Cheap check, runs before any session enumeration on purpose: if the home directory
+  // falls at or under mainRoot, this "project" is actually the user's whole machine.
+  // That's the yadm/dotfiles-as-git-repo scenario the outside voice flagged — a real
+  // project git-inits $HOME and every Claude Code / Codex session ever recorded matches.
+  // Refused unconditionally, regardless of how many sessions happen to be under it: the
+  // semantic is wrong even in the lucky case where the count is small. Reuses
+  // `isUnderAnyRoot`'s canonical, symlink-aware, prefix-safe comparison — this is the
+  // same "is A at-or-under B" question `isUnderAnyRoot` already answers, just asked with
+  // the home directory as the candidate instead of a session's cwd.
+  if (isUnderAnyRoot(homeDir, [mainRoot]) !== undefined) {
+    return {
+      ok: false,
+      error: {
+        kind: "RootTooBroad",
+        cwd,
+        root: mainRoot,
+        detail:
+          `Resolved project root '${mainRoot}' is your home directory (or an ` +
+          `ancestor of it). Refusing — this would include every Claude Code / Codex ` +
+          `session on this machine, not just this take-home.`,
       },
     };
   }

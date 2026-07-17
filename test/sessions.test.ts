@@ -1,13 +1,19 @@
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import { execFileSync } from "node:child_process";
-import { mkdirSync, mkdtempSync, realpathSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
-import os from "node:os";
+import { mkdirSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import path from "node:path";
 
 import { findClaudeSessions } from "../src/sessions/claude.js";
 import { findCodexSessions } from "../src/sessions/codex.js";
 import { findInHead, nonEmptyString } from "../src/sessions/jsonl.js";
 import { isUnderAnyRoot, resolveProject } from "../src/sessions/resolve.js";
+import {
+  addWorktree,
+  initGitRepo,
+  makeTmpDir,
+  writeClaudeSession,
+  writeCodexRollout,
+} from "./fixtures.js";
 
 let tmp: string;
 let repo: string;
@@ -16,61 +22,16 @@ let claudeProjects: string;
 let codexSessions: string;
 let outsider: string;
 
-function git(cwd: string, args: string[]): void {
-  execFileSync("git", ["-C", cwd, ...args], { stdio: "ignore" });
-}
-
-/**
- * Mirrors the real Claude Code shape: `cwd` is null on records 0-1 and lands at 2.
- * `dirName` is deliberately allowed to disagree with `cwd` — that's the whole point.
- */
-function writeClaudeSession(dirName: string, sessionId: string, cwd: string): void {
-  const dir = path.join(claudeProjects, dirName);
-  mkdirSync(dir, { recursive: true });
-  const lines = [
-    JSON.stringify({ type: "summary", cwd: null, sessionId }),
-    JSON.stringify({ type: "queue-operation", cwd: null, sessionId }),
-    JSON.stringify({ type: "user", cwd, sessionId, uuid: "u1", timestamp: "2026-07-16T00:00:00Z" }),
-    JSON.stringify({ type: "assistant", cwd, sessionId, uuid: "u2" }),
-  ];
-  writeFileSync(path.join(dir, `${sessionId}.jsonl`), lines.join("\n") + "\n");
-}
-
-/** Mirrors the real Codex shape: `payload.cwd` on record 0, date-partitioned path. */
-function writeCodexRollout(datePath: string, uuid: string, cwd: string): void {
-  const dir = path.join(codexSessions, datePath);
-  mkdirSync(dir, { recursive: true });
-  const lines = [
-    JSON.stringify({
-      timestamp: "2026-05-03T21:12:13Z",
-      type: "session_meta",
-      payload: { id: uuid, cwd, cli_version: "0.143.0", originator: "cli" },
-    }),
-    JSON.stringify({ timestamp: "2026-05-03T21:12:20Z", type: "event", payload: {} }),
-  ];
-  writeFileSync(path.join(dir, `rollout-2026-05-03T21-12-13-${uuid}.jsonl`), lines.join("\n") + "\n");
-}
-
 beforeAll(() => {
-  // realpath the tmpdir: on macOS `os.tmpdir()` is `/var/...` which is a symlink to
-  // `/private/var/...`. git reports the canonical form, so a fixture holding the
-  // symlinked form would compare against a different string for the same directory —
-  // which is precisely the bug `canonical()` exists to absorb in production.
-  tmp = realpathSync.native(mkdtempSync(path.join(os.tmpdir(), "t1-sessions-")));
+  tmp = makeTmpDir("t1-sessions-");
 
   // A space in the repo path, because that is the case that breaks naive parsing.
   repo = path.join(tmp, "My Take Home");
-  mkdirSync(repo, { recursive: true });
-  git(repo, ["init", "-q"]);
-  git(repo, ["config", "user.email", "t@example.com"]);
-  git(repo, ["config", "user.name", "T"]);
-  writeFileSync(path.join(repo, "README.md"), "take home\n");
-  git(repo, ["add", "-A"]);
-  git(repo, ["commit", "-qm", "init"]);
+  initGitRepo(repo);
 
   // Linked worktree under the repo, mirroring Claude Code's .claude/worktrees layout.
   worktree = path.join(repo, ".claude", "worktrees", "feature-x");
-  git(repo, ["worktree", "add", "-q", "--detach", worktree]);
+  addWorktree(repo, worktree);
 
   outsider = path.join(tmp, "unrelated-project");
   mkdirSync(outsider, { recursive: true });
@@ -169,7 +130,7 @@ describe("resolveProject", () => {
 
 describe("findInHead", () => {
   test("skips records 0-1 where cwd is null and finds it at 2", () => {
-    writeClaudeSession("-tmp-probe", "probe-1", repo);
+    writeClaudeSession(claudeProjects, "-tmp-probe", "probe-1", repo);
     const file = path.join(claudeProjects, "-tmp-probe", "probe-1.jsonl");
     const cwd = findInHead(file, (r) => nonEmptyString((r as { cwd?: unknown }).cwd));
     expect(cwd).toBe(repo);
@@ -209,7 +170,7 @@ describe("findClaudeSessions", () => {
     // The directory name encodes to dashes; the real cwd has a space. Decoding the name
     // would yield `/tmp/…/My-Take-Home`, which matches nothing.
     const encoded = `-${repo.slice(1).split(path.sep).join("-").replace(/ /g, "-")}`;
-    writeClaudeSession(encoded, "name-lies", repo);
+    writeClaudeSession(claudeProjects, encoded, "name-lies", repo);
 
     const found = findClaudeSessions([repo], claudeProjects);
     const ids = found.map((s) => s.sessionId);
@@ -221,21 +182,21 @@ describe("findClaudeSessions", () => {
   });
 
   test("finds sessions recorded in a worktree, not just the main root", () => {
-    writeClaudeSession("-tmp-wt-dir", "in-worktree", worktree);
+    writeClaudeSession(claudeProjects, "-tmp-wt-dir", "in-worktree", worktree);
     const roots = [repo, worktree];
     const found = findClaudeSessions(roots, claudeProjects);
     expect(found.map((s) => s.sessionId)).toContain("in-worktree");
   });
 
   test("excludes sessions whose cwd is outside every root", () => {
-    writeClaudeSession("-tmp-outsider", "not-ours", outsider);
+    writeClaudeSession(claudeProjects, "-tmp-outsider", "not-ours", outsider);
     const found = findClaudeSessions([repo, worktree], claudeProjects);
     expect(found.map((s) => s.sessionId)).not.toContain("not-ours");
   });
 
   test("excludes a sibling directory with a shared prefix", () => {
     const sibling = `${repo} Extra`;
-    writeClaudeSession("-tmp-sibling", "sibling", sibling);
+    writeClaudeSession(claudeProjects, "-tmp-sibling", "sibling", sibling);
     const found = findClaudeSessions([repo], claudeProjects);
     expect(found.map((s) => s.sessionId)).not.toContain("sibling");
   });
@@ -248,7 +209,7 @@ describe("findClaudeSessions", () => {
 describe("findCodexSessions", () => {
   test("reads payload.cwd from record 0 and uses payload.id", () => {
     const uuid = "019df0f8-d90a-7fd0-b092-77fbead69a85";
-    writeCodexRollout("2026/05/03", uuid, repo);
+    writeCodexRollout(codexSessions, "2026/05/03", uuid, repo);
 
     const found = findCodexSessions([repo], codexSessions);
     expect(found.length).toBe(1);
@@ -258,13 +219,13 @@ describe("findCodexSessions", () => {
   });
 
   test("excludes rollouts from other projects", () => {
-    writeCodexRollout("2026/05/04", "019df461-e88a-71e3-b213-3caa697f0a46", outsider);
+    writeCodexRollout(codexSessions, "2026/05/04", "019df461-e88a-71e3-b213-3caa697f0a46", outsider);
     const found = findCodexSessions([repo], codexSessions);
     expect(found.map((s) => s.cwd)).not.toContain(outsider);
   });
 
   test("walks date partitions recursively", () => {
-    writeCodexRollout("2026/07/16", "019e188a-a5f7-7bb0-993f-7f4cf601fc49", worktree);
+    writeCodexRollout(codexSessions, "2026/07/16", "019e188a-a5f7-7bb0-993f-7f4cf601fc49", worktree);
     const found = findCodexSessions([repo, worktree], codexSessions);
     expect(found.map((s) => s.cwd)).toContain(worktree);
   });
