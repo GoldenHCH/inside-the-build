@@ -1,21 +1,22 @@
 #!/usr/bin/env node
 import path from "node:path";
+import { formatEvent, renderArtifactPrompt } from "./artifact/render.js";
 import { extractSessions } from "./extract/index.js";
-import type { ExtractEvent } from "./extract/types.js";
 import { findSessions } from "./sessions/index.js";
 import type { SessionRef } from "./sessions/types.js";
 
 /**
- * Debug entry point for T1/T3/T4. Not the product surface — that's the MCP server (T5).
- * This exists so session selection and extraction can be eyeballed against real data,
- * because the failures they guard against (under-reporting, and a correction becoming
- * unreadable without the reply it's responding to) are invisible in the finished
- * artifact.
+ * Debug entry point for T1/T3/T4/T6. Not the product surface — that's the MCP server
+ * (T5). This exists so session selection, extraction, and the rendered artifact prompt
+ * can be eyeballed against real data, because the failures they guard against
+ * (under-reporting, a correction becoming unreadable without the reply it's responding
+ * to, a citation that can't be traced) are invisible in the finished artifact.
  */
 function main(): number {
   const args = process.argv.slice(2);
   const json = args.includes("--json");
   const extract = args.includes("--extract");
+  const showPrompt = args.includes("--prompt");
   const target = args.find((a) => !a.startsWith("--")) ?? process.cwd();
 
   const result = findSessions(target);
@@ -39,6 +40,15 @@ function main(): number {
   }
 
   const { project, sessions } = result;
+
+  // --prompt shows exactly what the MCP tool would hand the writing agent — the real
+  // artifact of T6 — and nothing else, since wrapping it in the usual summary would
+  // bury the thing being checked.
+  if (showPrompt) {
+    const rendered = renderArtifactPrompt(extractSessions(sessions));
+    console.log(json ? JSON.stringify({ prompt: rendered }, null, 2) : rendered);
+    return 0;
+  }
 
   // Per-tool, because the two tools shard on different axes and a combined count hides
   // that: Claude Code dirs are per-project (worktrees split them), Codex dirs are
@@ -99,33 +109,11 @@ function main(): number {
       if (s.events.length === 0) continue;
       console.log("");
       console.log(`  ${s.session.tool}  ${s.session.sessionId}`);
-      for (const e of s.events) printEvent(e);
+      s.events.forEach((e, i) => console.log(`    ${formatEvent(e, i + 1, { maxLen: 100 })}`));
     }
   }
 
   return 0;
-}
-
-const PREVIEW_LEN = 100;
-
-function preview(text: string): string {
-  const flat = text.replace(/\s+/g, " ").trim();
-  return flat.length > PREVIEW_LEN ? `${flat.slice(0, PREVIEW_LEN)}…` : flat;
-}
-
-/** One line per event, so a prompt correcting the reply just above it reads in place. */
-function printEvent(e: ExtractEvent): void {
-  switch (e.kind) {
-    case "prompt":
-      console.log(`    candidate    ${preview(e.text ?? "")}`);
-      break;
-    case "assistant_text":
-      console.log(`    agent        ${preview(e.text ?? "")}`);
-      break;
-    case "tool_use":
-      console.log(`    tool_use     ${e.toolName ?? ""}`);
-      break;
-  }
 }
 
 /** Shared by the success path and the TooManySessions refusal — same list, same shape. */

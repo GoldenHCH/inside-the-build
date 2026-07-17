@@ -1,5 +1,6 @@
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import type { CallToolResult } from "@modelcontextprotocol/sdk/types.js";
+import { renderArtifactPrompt } from "../artifact/render.js";
 import { extractSessions } from "../extract/index.js";
 import { findSessions } from "../sessions/index.js";
 import { checkFreshness, excludeSelf } from "./freshness.js";
@@ -34,9 +35,10 @@ export function createServer(opts: ServerOptions = {}): McpServer {
       title: "Submit take-home process signal",
       description:
         "Reads the Claude Code / Codex sessions recorded while working on this " +
-        "take-home and returns the prompts, replies, and tools used — never file " +
-        "contents or tool output. Run this from a FRESH session, as the very first " +
-        "thing in it, right after finishing the take-home.",
+        "take-home and returns instructions plus the underlying session data for " +
+        "writing the candidate's process artifact — never file contents or tool " +
+        "output. Run this from a FRESH session, as the very first thing in it, right " +
+        "after finishing the take-home.",
       inputSchema: {},
     },
     async (): Promise<CallToolResult> => {
@@ -58,9 +60,7 @@ export function createServer(opts: ServerOptions = {}): McpServer {
       const extraction = extractSessions(sessions);
 
       return {
-        content: [
-          { type: "text", text: JSON.stringify({ project: found.project, extraction }) },
-        ],
+        content: [{ type: "text", text: renderArtifactPrompt(extraction) }],
       };
     },
   );

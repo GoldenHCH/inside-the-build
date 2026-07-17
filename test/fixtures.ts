@@ -54,7 +54,10 @@ export function writeJsonlFile(dir: string, filename: string, records: unknown[]
 /**
  * Mirrors the real Claude Code shape: `cwd` is null on records 0-1 and lands at 2.
  * `dirName` is deliberately allowed to disagree with `cwd` — that's the whole point of
- * the "never decode the directory name" rule this product depends on.
+ * the "never decode the directory name" rule this product depends on. Carries genuine
+ * `message.content` (not just enough for cwd-detection) so this same fixture also
+ * produces real extractable events for T4/T5/T6 tests, not only T1/T3's membership
+ * checks.
  */
 export function writeClaudeSession(
   projectsDir: string,
@@ -65,8 +68,25 @@ export function writeClaudeSession(
   return writeJsonlFile(path.join(projectsDir, dirName), `${sessionId}.jsonl`, [
     { type: "summary", cwd: null, sessionId },
     { type: "queue-operation", cwd: null, sessionId },
-    { type: "user", cwd, sessionId, uuid: "u1", timestamp: "2026-07-16T00:00:00Z" },
-    { type: "assistant", cwd, sessionId, uuid: "u2" },
+    {
+      type: "user",
+      cwd,
+      sessionId,
+      uuid: "u1",
+      timestamp: "2026-07-16T00:00:00Z",
+      message: { role: "user", content: "add a null check to the auth handler" },
+    },
+    {
+      type: "assistant",
+      cwd,
+      sessionId,
+      uuid: "u2",
+      parentUuid: "u1",
+      message: {
+        role: "assistant",
+        content: [{ type: "text", text: "I'll check the auth middleware first." }],
+      },
+    },
   ]);
 }
 

@@ -143,11 +143,6 @@ describe("MCP server — submit_takehome (real protocol, InMemoryTransport)", ()
     return client;
   }
 
-  function resultJson(result: Awaited<ReturnType<Client["callTool"]>>): any {
-    const content = result.content as Array<{ type: string; text: string }>;
-    return JSON.parse(content[0]?.text ?? "{}");
-  }
-
   test("fresh self session: succeeds, excludes itself, extracts only prior work", async () => {
     const projectsDir = path.join(tmp, "claude-projects");
     const sessionsDir = path.join(tmp, "codex-sessions"); // left empty on purpose
@@ -164,9 +159,11 @@ describe("MCP server — submit_takehome (real protocol, InMemoryTransport)", ()
     const result = await client.callTool({ name: TOOL_NAME, arguments: {} });
 
     expect(result.isError).toBeFalsy();
-    const parsed = resultJson(result);
-    const ids = parsed.extraction.sessions.map((s: any) => s.session.sessionId);
-    expect(ids).toEqual(["prior-work"]); // self-session excluded, prior-work kept
+    const content = result.content as Array<{ type: string; text: string }>;
+    const rendered = content[0]?.text ?? "";
+    expect(rendered).toContain("Take-home process artifact"); // the real instructions, not a stub
+    expect(rendered).toContain("prior-work"); // surviving session's data is present
+    expect(rendered).not.toContain("self-session"); // the invoking session was excluded
   });
 
   test("stale self session: refuses with isError, tells the candidate to start fresh", async () => {

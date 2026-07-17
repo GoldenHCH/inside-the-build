@@ -1,0 +1,66 @@
+import type { ExtractEvent, ExtractSummary, SessionExtract } from "../extract/index.js";
+import { ARTIFACT_INSTRUCTIONS, NO_SESSIONS_INSTRUCTIONS } from "./prompt.js";
+
+export interface FormatOptions {
+  /** Truncate text to this many chars (with an ellipsis). Omit for full, untruncated text. */
+  maxLen?: number;
+}
+
+function truncate(text: string, maxLen: number | undefined): string {
+  if (maxLen === undefined) return text;
+  const flat = text.replace(/\s+/g, " ").trim();
+  return flat.length > maxLen ? `${flat.slice(0, maxLen)}…` : flat;
+}
+
+/**
+ * One line describing a single extracted event, prefixed with its 1-based position
+ * within its session — NOT `event.seq` (the raw file position, which has gaps wherever
+ * a tool_result/thinking/lifecycle record was skipped during extraction). A clean,
+ * contiguous 1, 2, 3... is what makes "cite it by index" usable for both the writing
+ * agent and a later verifier: no truncated text, no arbitrary-looking gaps.
+ *
+ * `maxLen` omitted renders the full text — required for the real artifact prompt, since
+ * a citation quoting truncated text wouldn't verbatim-match anything. `cli.ts`'s debug
+ * view passes a small `maxLen` for terminal readability.
+ */
+export function formatEvent(event: ExtractEvent, index: number, opts: FormatOptions = {}): string {
+  switch (event.kind) {
+    case "prompt":
+      return `[${index}] candidate: "${truncate(event.text ?? "", opts.maxLen)}"`;
+    case "assistant_text":
+      return `[${index}] agent: "${truncate(event.text ?? "", opts.maxLen)}"`;
+    case "tool_use":
+      return `[${index}] tool_use: ${event.toolName ?? ""}`;
+  }
+}
+
+/** One session's block: a header naming the tool and session id, then every event numbered 1..N. */
+export function formatSession(extract: SessionExtract, opts: FormatOptions = {}): string {
+  const header = `## Session: ${extract.session.tool} / ${extract.session.sessionId}`;
+  const lines = extract.events.map((e, i) => formatEvent(e, i + 1, opts));
+  return [header, "", ...lines].join("\n");
+}
+
+/** Every session's block with at least one event, in the order `extractSessions` returned them. */
+export function renderSessionData(summary: ExtractSummary, opts: FormatOptions = {}): string {
+  return summary.sessions
+    .filter((s) => s.events.length > 0)
+    .map((s) => formatSession(s, opts))
+    .join("\n\n");
+}
+
+/**
+ * The complete text handed to the writing agent. Full, untruncated session data — a
+ * citation quoting a chopped-off "…" would fail the grounding rule's verbatim
+ * requirement, so unlike the CLI's debug view, nothing here is length-limited.
+ *
+ * Explicit no-fabrication branch: if nothing survived extraction (candidate used a tool
+ * this project doesn't read, or genuinely has no prior work), the agent is told plainly
+ * to say so rather than invent a report from nothing.
+ */
+export function renderArtifactPrompt(summary: ExtractSummary): string {
+  const withEvents = summary.sessions.filter((s) => s.events.length > 0);
+  if (withEvents.length === 0) return NO_SESSIONS_INSTRUCTIONS;
+
+  return `${ARTIFACT_INSTRUCTIONS}\n## Session data\n\n${renderSessionData(summary)}\n`;
+}
