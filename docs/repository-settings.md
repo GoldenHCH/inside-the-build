@@ -14,6 +14,8 @@ These settings live in GitHub and cannot be enforced by repository files alone.
 
 ## Security
 
+- Enable Dependency graph (required by the dependency-review check below and by
+  Dependabot alerts; not on by default for a repository that was made public after creation).
 - Enable private vulnerability reporting.
 - Enable secret scanning and push protection.
 - Keep Dependabot alerts and security updates enabled.
