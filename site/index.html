@@ -1,0 +1,281 @@
+<!DOCTYPE html>
+
+<html class="dark" lang="en"><head>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+<title>takehome-sessions</title>
+<meta name="description" content="Turn your Claude Code / Codex session history into a submittable process artifact. Runs entirely locally — no server, no database, no upload."/>
+<meta property="og:title" content="takehome-sessions — show your work, automatically"/>
+<meta property="og:description" content="Turn your AI coding session history into a submittable process artifact. Runs locally. Nothing leaves your machine."/>
+<meta property="og:type" content="website"/>
+<meta property="og:url" content="https://goldenhch.github.io/takehome-sessions/"/>
+<link href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Crect width='24' height='24' rx='5' fill='%23121314'/%3E%3Cpath d='M6 8l4 4-4 4' stroke='%234edea3' stroke-width='2' stroke-linecap='round' stroke-linejoin='round' fill='none'/%3E%3Cline x1='12' y1='16' x2='18' y2='16' stroke='%234edea3' stroke-width='2' stroke-linecap='round'/%3E%3C/svg%3E" rel="icon" type="image/svg+xml"/>
+<script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600&amp;family=JetBrains+Mono:wght@400;500&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<script id="tailwind-config">
+      tailwind.config = {
+        darkMode: "class",
+        theme: {
+          extend: {
+            "colors": {
+                    "primary-fixed": "#6ffbbe",
+                    "tertiary-fixed": "#ffdad7",
+                    "outline-variant": "#3c4a42",
+                    "on-surface-variant": "#bbcabf",
+                    "on-secondary": "#313030",
+                    "on-primary-container": "#00422b",
+                    "surface-container-high": "#292a2a",
+                    "on-tertiary-fixed": "#410005",
+                    "error-container": "#93000a",
+                    "secondary-container": "#4a4949",
+                    "primary-fixed-dim": "#4edea3",
+                    "on-primary": "#003824",
+                    "surface-dim": "#121314",
+                    "on-surface": "#e3e2e2",
+                    "outline": "#86948a",
+                    "background": "#121314",
+                    "on-error": "#690005",
+                    "inverse-surface": "#e3e2e2",
+                    "tertiary": "#ffb3af",
+                    "inverse-on-surface": "#303031",
+                    "on-background": "#e3e2e2",
+                    "tertiary-fixed-dim": "#ffb3af",
+                    "inverse-primary": "#006c49",
+                    "primary-container": "#10b981",
+                    "surface-tint": "#4edea3",
+                    "on-tertiary-container": "#711419",
+                    "on-tertiary": "#650911",
+                    "surface-bright": "#393939",
+                    "tertiary-container": "#fc7c78",
+                    "on-secondary-container": "#bab8b7",
+                    "secondary-fixed-dim": "#c9c6c5",
+                    "on-primary-fixed": "#002113",
+                    "surface": "#121314",
+                    "surface-container-lowest": "#0d0e0f",
+                    "on-secondary-fixed": "#1c1b1b",
+                    "on-primary-fixed-variant": "#005236",
+                    "primary": "#4edea3",
+                    "on-secondary-fixed-variant": "#474646",
+                    "error": "#ffb4ab",
+                    "surface-variant": "#343535",
+                    "surface-container": "#1f2020",
+                    "secondary-fixed": "#e5e2e1",
+                    "secondary": "#c9c6c5",
+                    "surface-container-low": "#1b1c1c",
+                    "on-error-container": "#ffdad6",
+                    "on-tertiary-fixed-variant": "#842225",
+                    "surface-container-highest": "#343535"
+            },
+            "borderRadius": {
+                    "DEFAULT": "0.125rem",
+                    "lg": "0.25rem",
+                    "xl": "0.5rem",
+                    "full": "0.75rem"
+            },
+            "spacing": {
+                    "sm": "8px",
+                    "xs": "4px",
+                    "xl": "48px",
+                    "gutter": "24px",
+                    "container-max": "1200px",
+                    "md": "16px",
+                    "lg": "24px",
+                    "base": "4px"
+            },
+            "fontFamily": {
+                    "headline-lg-mobile": ["Geist"],
+                    "code-block": ["JetBrains Mono"],
+                    "headline-lg": ["Geist"],
+                    "headline-xl": ["Geist"],
+                    "body-md": ["Geist"],
+                    "label-sm": ["JetBrains Mono"],
+                    "body-lg": ["Geist"],
+                    "headline-md": ["Geist"]
+            },
+            "fontSize": {
+                    "headline-lg-mobile": ["24px", {"lineHeight": "1.3", "fontWeight": "600"}],
+                    "code-block": ["14px", {"lineHeight": "1.7", "fontWeight": "400"}],
+                    "headline-lg": ["32px", {"lineHeight": "1.25", "letterSpacing": "-0.02em", "fontWeight": "600"}],
+                    "headline-xl": ["48px", {"lineHeight": "1.2", "letterSpacing": "-0.02em", "fontWeight": "600"}],
+                    "body-md": ["14px", {"lineHeight": "1.5", "fontWeight": "400"}],
+                    "label-sm": ["12px", {"lineHeight": "1", "letterSpacing": "0.05em", "fontWeight": "500"}],
+                    "body-lg": ["16px", {"lineHeight": "1.6", "fontWeight": "400"}],
+                    "headline-md": ["20px", {"lineHeight": "1.4", "fontWeight": "500"}]
+            }
+          }
+        }
+      }
+    </script>
+<style>
+        body { background-color: #0a0a0a; color: #e3e2e2; }
+        .glass-card { background: #111111; border: 1px solid #262626; }
+        .tech-border { border: 1px solid #262626; }
+        .tech-bg { background-color: #171717; }
+        .hover-lift:hover { transform: translateY(-2px); transition: transform 0.2s ease; }
+    </style>
+</head>
+<body class="antialiased min-h-screen flex flex-col font-body-md text-body-md">
+<!-- TopNavBar -->
+<header class="bg-background dark:bg-background text-primary dark:text-primary docked full-width top-0 sticky border-b border-outline-variant dark:border-outline-variant flat no shadows z-50">
+<div class="flex justify-between items-center w-full px-gutter h-16 max-w-container-max mx-auto">
+<div class="flex items-center gap-lg">
+<div class="font-headline-md text-headline-md font-bold text-on-background dark:text-on-background">takehome-sessions</div>
+<nav class="hidden md:flex gap-lg">
+<a class="text-on-surface-variant hover:text-on-surface transition-colors font-label-sm text-label-sm hover:bg-surface-container-highest/50 transition-all duration-200 px-sm py-xs rounded" href="#how-it-works">Features</a>
+<a class="text-on-surface-variant hover:text-on-surface transition-colors font-label-sm text-label-sm hover:bg-surface-container-highest/50 transition-all duration-200 px-sm py-xs rounded" href="https://github.com/GoldenHCH/takehome-sessions#readme" target="_blank" rel="noopener">Docs</a>
+</nav>
+</div>
+<div class="flex items-center gap-md">
+<a class="text-on-surface-variant hover:text-on-surface transition-colors hover:bg-surface-container-highest/50 transition-all duration-200 p-xs rounded flex items-center justify-center" href="https://www.npmjs.com/package/takehome-sessions" aria-label="npm package" target="_blank" rel="noopener">
+<span class="material-symbols-outlined" data-icon="terminal">terminal</span>
+</a>
+<a class="text-on-surface-variant hover:text-on-surface transition-colors hover:bg-surface-container-highest/50 transition-all duration-200 p-xs rounded flex items-center justify-center" href="https://github.com/GoldenHCH/takehome-sessions" aria-label="GitHub repository" target="_blank" rel="noopener">
+<span class="material-symbols-outlined" data-icon="code">code</span>
+</a>
+<a class="bg-primary-container text-on-primary-fixed font-label-sm text-label-sm px-md py-sm rounded hover:bg-primary transition-colors" href="#install">Get Started</a>
+</div>
+</div>
+</header>
+<main class="flex-grow flex flex-col items-center w-full px-gutter max-w-container-max mx-auto py-xl gap-xl">
+<!-- Hero Section -->
+<section class="w-full flex flex-col items-center text-center py-xl gap-lg mt-xl">
+<h1 class="font-headline-xl text-headline-xl text-on-background max-w-3xl">Show your work, automatically</h1>
+<p class="font-body-lg text-body-lg text-on-surface-variant max-w-2xl">Turn your AI coding session history into a submittable process artifact. Runs locally. Nothing leaves your machine.</p>
+<div id="install" class="tech-bg tech-border rounded-lg p-sm flex items-center gap-md mt-md w-full max-w-md hover-lift">
+<span class="font-code-block text-code-block text-primary-fixed w-full text-left pl-sm overflow-x-auto whitespace-nowrap">npx takehome-sessions ./my-project</span>
+<button id="copy-command-btn" aria-label="Copy to clipboard" class="text-on-surface-variant hover:text-on-surface p-xs flex items-center justify-center">
+<span id="copy-icon" class="material-symbols-outlined text-[18px]">content_copy</span>
+</button>
+</div>
+<div class="flex flex-col sm:flex-row gap-md mt-sm w-full max-w-md justify-center">
+<a class="bg-primary-container text-on-primary-fixed font-label-sm text-label-sm px-lg py-md rounded text-center hover:bg-primary transition-colors flex-1" href="https://github.com/GoldenHCH/takehome-sessions" target="_blank" rel="noopener">View on GitHub</a>
+<!-- TODO: replace with real Discord invite once the server exists -->
+<a class="bg-transparent border border-outline-variant text-on-surface font-label-sm text-label-sm px-lg py-md rounded text-center hover:bg-surface-container-highest transition-colors flex-1" href="https://discord.gg/TODO-REPLACE" target="_blank" rel="noopener">Join Discord</a>
+</div>
+</section>
+<!-- How it works -->
+<section id="how-it-works" class="w-full py-xl mt-xl">
+<h2 class="font-headline-lg text-headline-lg text-on-background mb-xl text-center">How it works</h2>
+<div class="grid grid-cols-1 md:grid-cols-3 gap-lg">
+<div class="glass-card p-lg rounded-lg hover-lift flex flex-col gap-sm">
+<div class="w-8 h-8 rounded-full tech-bg tech-border flex items-center justify-center font-code-block text-primary-fixed mb-sm">1</div>
+<h3 class="font-headline-md text-headline-md text-on-background">Finish your take-home</h3>
+<p class="text-on-surface-variant">Complete your coding assignment as you normally would, using your preferred AI tools.</p>
+</div>
+<div class="glass-card p-lg rounded-lg hover-lift flex flex-col gap-sm">
+<div class="w-8 h-8 rounded-full tech-bg tech-border flex items-center justify-center font-code-block text-primary-fixed mb-sm">2</div>
+<h3 class="font-headline-md text-headline-md text-on-background">Run the CLI</h3>
+<p class="text-on-surface-variant">Execute the command. It automatically locates your local Claude Code or Codex sessions.</p>
+</div>
+<div class="glass-card p-lg rounded-lg hover-lift flex flex-col gap-sm">
+<div class="w-8 h-8 rounded-full tech-bg tech-border flex items-center justify-center font-code-block text-primary-fixed mb-sm">3</div>
+<h3 class="font-headline-md text-headline-md text-on-background">Get a markdown artifact</h3>
+<p class="text-on-surface-variant">Receive a clean, formatted markdown file detailing your process, ready for submission.</p>
+</div>
+</div>
+</section>
+<!-- Trust Section -->
+<section id="trust" class="w-full py-xl border-t border-outline-variant">
+<div class="grid grid-cols-1 md:grid-cols-3 gap-lg text-center">
+<div class="flex flex-col items-center gap-sm">
+<span class="material-symbols-outlined text-primary text-[32px] mb-xs">shield_lock</span>
+<h4 class="font-headline-md text-headline-md text-on-background">No server. No upload.</h4>
+<p class="text-on-surface-variant text-sm">Your code stays yours. All processing happens entirely on your local machine.</p>
+</div>
+<div class="flex flex-col items-center gap-sm">
+<span class="material-symbols-outlined text-primary text-[32px] mb-xs">model_training</span>
+<h4 class="font-headline-md text-headline-md text-on-background">Works with Claude Code &amp; Codex</h4>
+<p class="text-on-surface-variant text-sm">Built to interface seamlessly with the leading AI coding assistants.</p>
+</div>
+<div class="flex flex-col items-center gap-sm">
+<span class="material-symbols-outlined text-primary text-[32px] mb-xs">code_blocks</span>
+<h4 class="font-headline-md text-headline-md text-on-background">Open source</h4>
+<p class="text-on-surface-variant text-sm">Inspect the code yourself. Contribute, fork, and verify our claims.</p>
+</div>
+</div>
+</section>
+<!-- Example Output -->
+<section class="w-full py-xl mb-xl">
+<h2 class="font-headline-lg text-headline-lg text-on-background mb-lg text-center">Example output</h2>
+<div class="tech-bg tech-border rounded-lg p-lg max-w-4xl mx-auto w-full font-code-block text-code-block text-on-surface overflow-hidden hover-lift">
+<div class="flex items-center gap-sm mb-md border-b border-outline-variant pb-sm">
+<span class="w-3 h-3 rounded-full bg-error"></span>
+<span class="w-3 h-3 rounded-full bg-tertiary"></span>
+<span class="w-3 h-3 rounded-full bg-primary-container"></span>
+<span class="ml-sm text-on-surface-variant font-label-sm opacity-70">session_artifact.md</span>
+</div>
+<div class="flex flex-col gap-md opacity-90">
+<div>
+<span class="text-primary">#</span> Session Summary<br/>
+<span class="text-on-surface-variant mt-xs block pl-md">Analyzed 3 distinct AI interaction sessions to build the authentication module...</span>
+</div>
+<div>
+<span class="text-primary">##</span> Model Usage<br/>
+<span class="text-on-surface-variant mt-xs block pl-md">Claude 3.5 Sonnet: 45 prompts<br/>Codex: 12 inline completions</span>
+</div>
+<div>
+<span class="text-primary">##</span> Key Decisions<br/>
+<ul class="pl-lg mt-xs text-on-surface-variant list-disc list-inside">
+<li><span class="text-on-surface">Implemented JWT strategy</span> over session cookies based on requirement document.</li>
+<li>Refactored <span class="text-tertiary-fixed bg-surface-container px-xs rounded">auth-middleware.ts</span> for better error handling.</li>
+</ul>
+</div>
+</div>
+</div>
+</section>
+</main>
+<!-- Footer -->
+<footer class="bg-background dark:bg-background text-primary dark:text-primary w-full py-xl px-gutter max-w-container-max mx-auto flex flex-col md:flex-row justify-between items-center gap-md border-t border-outline-variant dark:border-outline-variant flat no shadows">
+<div class="flex items-center gap-md">
+<div class="font-headline-sm text-headline-sm font-bold text-on-background">takehome-sessions</div>
+<span class="text-on-surface-variant text-sm">© 2026 takehome-sessions · v0.1.0</span>
+</div>
+<div class="flex gap-lg">
+<a class="text-on-surface-variant hover:text-primary transition-colors font-label-sm text-label-sm" href="https://github.com/GoldenHCH/takehome-sessions" target="_blank" rel="noopener">GitHub</a>
+<!-- TODO: replace with real Discord invite once the server exists -->
+<a class="text-on-surface-variant hover:text-primary transition-colors font-label-sm text-label-sm" href="https://discord.gg/TODO-REPLACE" target="_blank" rel="noopener">Discord</a>
+<a class="text-on-surface-variant hover:text-primary transition-colors font-label-sm text-label-sm" href="https://github.com/GoldenHCH/takehome-sessions#readme" target="_blank" rel="noopener">Documentation</a>
+<a class="text-on-surface-variant hover:text-primary transition-colors font-label-sm text-label-sm" href="#trust">Privacy</a>
+</div>
+</footer>
+<script>
+      (function () {
+        var btn = document.getElementById('copy-command-btn');
+        var icon = document.getElementById('copy-icon');
+        var command = 'npx takehome-sessions ./my-project';
+        function fallbackCopy(text) {
+          var textarea = document.createElement('textarea');
+          textarea.value = text;
+          textarea.style.position = 'fixed';
+          textarea.style.opacity = '0';
+          document.body.appendChild(textarea);
+          textarea.select();
+          var ok = false;
+          try { ok = document.execCommand('copy'); } catch (e) { ok = false; }
+          document.body.removeChild(textarea);
+          return ok;
+        }
+        function showFeedback(success) {
+          icon.textContent = success ? 'check' : 'error';
+          btn.setAttribute('aria-label', success ? 'Copied' : 'Copy failed — select and copy manually');
+          setTimeout(function () {
+            icon.textContent = 'content_copy';
+            btn.setAttribute('aria-label', 'Copy to clipboard');
+          }, 1500);
+        }
+        btn.addEventListener('click', function () {
+          if (navigator.clipboard && navigator.clipboard.writeText) {
+            navigator.clipboard.writeText(command).then(function () {
+              showFeedback(true);
+            }, function () {
+              showFeedback(fallbackCopy(command));
+            });
+          } else {
+            showFeedback(fallbackCopy(command));
+          }
+        });
+      })();
+    </script>
+</body></html>
