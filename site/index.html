@@ -7,16 +7,22 @@
     <title>Inside the Build — See how they built it</title>
     <meta
       name="description"
-      content="Turn a candidate’s Claude Code or Codex sessions into a factual, candidate-controlled account of how they approached a take-home."
+      content="A local-first open-source MCP tool that turns Claude Code and Codex take-home sessions into an inspectable engineering process brief."
     />
     <meta property="og:title" content="Inside the Build — See how they built it" />
     <meta
       property="og:description"
-      content="A local-first process brief for engineering take-homes. No scoring, no hidden upload, and no surveillance."
+      content="A local-first process brief for engineering take-homes. Open-source beta, no scoring, no server, and no hidden upload."
     />
     <meta property="og:type" content="website" />
-    <meta property="og:url" content="https://goldenhch.github.io/takehome-sessions/" />
-    <meta name="twitter:card" content="summary" />
+    <meta property="og:url" content="https://goldenhch.github.io/inside-the-build/" />
+    <meta property="og:image" content="https://goldenhch.github.io/inside-the-build/og.png" />
+    <meta property="og:image:width" content="1731" />
+    <meta property="og:image:height" content="909" />
+    <meta property="og:image:alt" content="Inside the Build — See how they built it" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:image" content="https://goldenhch.github.io/inside-the-build/og.png" />
+    <link rel="canonical" href="https://goldenhch.github.io/inside-the-build/" />
     <link
       rel="icon"
       type="image/svg+xml"
@@ -446,6 +452,47 @@
         margin: -30px 0 36px;
       }
 
+      .install-grid {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 18px;
+      }
+
+      .install-card {
+        padding: clamp(28px, 4vw, 42px);
+        border: 1px solid var(--border);
+        background: var(--surface);
+      }
+
+      .install-card h3 {
+        margin-bottom: 12px;
+      }
+
+      .install-card p {
+        margin-bottom: 24px;
+        color: var(--text-muted);
+      }
+
+      .command {
+        display: block;
+        margin: 0;
+        padding: 18px;
+        overflow-x: auto;
+        border: 1px solid var(--border-strong);
+        background: var(--background);
+        color: var(--accent);
+        font-family: var(--mono);
+        font-size: 12px;
+        line-height: 1.7;
+        white-space: pre;
+      }
+
+      .install-note {
+        max-width: 820px;
+        margin: 28px 0 0;
+        color: var(--text-muted);
+      }
+
       .report-preview {
         position: relative;
         display: grid;
@@ -456,7 +503,7 @@
       }
 
       .report-preview::before {
-        content: "PROCESS BRIEF";
+        content: "SYNTHETIC PROCESS BRIEF";
         position: absolute;
         right: 20px;
         top: -29px;
@@ -498,6 +545,47 @@
       .trust-item p {
         margin-bottom: 0;
         color: var(--text-muted);
+      }
+
+      .sample-document {
+        padding: clamp(28px, 5vw, 52px);
+        border: 1px solid var(--border-strong);
+        background: var(--surface);
+      }
+
+      .sample-document h3 {
+        margin-bottom: 12px;
+      }
+
+      .sample-document p,
+      .sample-document li {
+        color: var(--text-muted);
+      }
+
+      .sample-document ol,
+      .sample-document ul {
+        margin: 0 0 28px;
+        padding-left: 22px;
+      }
+
+      .sample-receipt {
+        margin: 24px 0 0;
+        padding: 18px;
+        border-left: 2px solid var(--accent);
+        background: var(--background);
+        color: var(--text-muted);
+        font-family: var(--mono);
+        font-size: 12px;
+      }
+
+      .limitations-list {
+        margin: 22px 0;
+        padding-left: 22px;
+        color: var(--text-muted);
+      }
+
+      .limitations-list li + li {
+        margin-top: 10px;
       }
 
       .steps-grid {
@@ -690,6 +778,10 @@
 
         .steps-grid {
           grid-template-columns: repeat(2, minmax(0, 1fr));
+        }
+
+        .install-grid {
+          grid-template-columns: 1fr;
         }
 
         .step-card:nth-child(3) {
@@ -900,12 +992,13 @@
           <span>Inside the Build</span>
         </a>
         <div class="nav-links">
+          <a class="nav-link" href="#install">Install</a>
           <a class="nav-link" href="#how-it-works">How it works</a>
           <a class="nav-link" href="#sample-report">Sample report</a>
           <a class="nav-link" href="#trust">Trust</a>
           <a
             class="nav-link"
-            href="https://github.com/GoldenHCH/takehome-sessions"
+            href="https://github.com/GoldenHCH/inside-the-build"
             target="_blank"
             rel="noopener"
             >GitHub</a
@@ -913,10 +1006,10 @@
         </div>
         <a
           class="button button-primary nav-cta"
-          href="https://github.com/GoldenHCH/takehome-sessions"
+          href="https://www.npmjs.com/package/inside-the-build"
           target="_blank"
           rel="noopener"
-          >Use it in a take-home</a
+          >Install the beta</a
         >
       </nav>
     </header>
@@ -925,27 +1018,61 @@
       <section class="hero" aria-labelledby="hero-title">
         <div class="container">
           <div class="hero-content">
-            <p class="eyebrow">OPEN SOURCE · LOCAL-FIRST · CANDIDATE-CONTROLLED</p>
+            <p class="eyebrow">OPEN-SOURCE BETA · LOCAL-FIRST · TELEMETRY-FREE</p>
             <h1 id="hero-title">A take-home shows what they built. See how they built it.</h1>
             <p class="hero-lede">
-              Inside the Build turns a candidate’s Claude Code or Codex sessions into a factual
-              account of how they approached the work—their decisions, corrections, verification
-              steps, and the questions worth exploring together.
+              Inside the Build turns Claude Code or Codex sessions from an engineering take-home
+              into an inspectable process brief: decisions, corrections, verification steps, and
+              questions worth exploring in the next conversation.
             </p>
             <div class="button-row">
-              <a class="button button-primary" href="#sample-report">View a sample report</a>
+              <a class="button button-primary" href="#install">Install the beta</a>
               <a
                 class="button"
-                href="https://github.com/GoldenHCH/takehome-sessions"
+                href="https://github.com/GoldenHCH/inside-the-build"
                 target="_blank"
                 rel="noopener"
-                >Use it in your next take-home</a
+                >View on GitHub</a
               >
             </div>
             <p class="hero-note">
-              No scoring. No hidden upload. The candidate chooses what to submit.
+              No scoring. No server or hidden upload. An inspectable file stays local until shared.
             </p>
           </div>
+        </div>
+      </section>
+
+      <section class="section" id="install" aria-labelledby="install-title">
+        <div class="container">
+          <div class="section-header">
+            <div class="section-title-wrap">
+              <p class="eyebrow">Install</p>
+              <h2 id="install-title">Add one local MCP server</h2>
+            </div>
+            <div class="section-intro">
+              <p>Requires Node.js 20+, a Git repository, and macOS or Linux.</p>
+              <p>Only Claude Code and Codex are supported in the v0.1 beta.</p>
+            </div>
+          </div>
+
+          <div class="install-grid">
+            <article class="install-card">
+              <h3>Claude Code</h3>
+              <p>Run inside the take-home repository to add the server at local scope.</p>
+              <code class="command">claude mcp add --scope local inside-the-build -- npx -y inside-the-build@beta</code>
+            </article>
+            <article class="install-card">
+              <h3>Codex</h3>
+              <p>Run inside the take-home repository, then confirm the MCP server is available.</p>
+              <code class="command">codex mcp add inside-the-build -- npx -y inside-the-build@beta</code>
+            </article>
+          </div>
+          <p class="install-note">
+            After the assignment, start a fresh agent session and invoke
+            <code>submit_takehome</code> first. It writes
+            <code>&lt;repository&gt;-inside-the-build.md</code>. Inspect that file before sharing it;
+            prompts can contain secrets or personal information and the beta has no built-in redaction.
+          </p>
         </div>
       </section>
 
@@ -998,43 +1125,38 @@
               <h2 id="report-title">A process brief, not a scorecard</h2>
             </div>
             <p class="section-intro">
-              Inside the Build describes what happened. It does not rank, grade, or make a hiring
-              recommendation.
+              Inside the Build asks the local writing agent for a descriptive draft. It does not
+              rank, grade, or make a hiring recommendation.
             </p>
           </div>
 
           <div class="report-actions">
-            <a class="button button-primary" href="#sample-report">Read an example report</a>
+            <a
+              class="button button-primary"
+              href="https://github.com/GoldenHCH/inside-the-build/blob/main/examples/sample-report.md"
+              target="_blank"
+              rel="noopener"
+              >Read the full synthetic report</a
+            >
           </div>
 
-          <div class="report-preview" id="sample-report" aria-label="Sample report contents">
-            <article class="report-item">
-              <span class="report-index">01</span>
-              <h3>Summary</h3>
-              <p>A concise account of what was built and how the work progressed.</p>
-            </article>
-            <article class="report-item">
-              <span class="report-index">02</span>
-              <h3>Follow-up questions</h3>
-              <p>
-                Questions grounded in decisions, corrections, and tradeoffs from this candidate’s
-                actual work.
-              </p>
-            </article>
-            <article class="report-item">
-              <span class="report-index">03</span>
-              <h3>Workthrough</h3>
-              <p>
-                A readable reconstruction of how the implementation developed across the
-                candidate’s sessions.
-              </p>
-            </article>
-            <article class="report-item">
-              <span class="report-index">04</span>
-              <h3>Receipts</h3>
-              <p>Source-linked excerpts supporting every non-obvious claim in the report.</p>
-            </article>
-          </div>
+          <article class="sample-document" id="sample-report" aria-label="Synthetic sample report excerpt">
+            <p class="eyebrow">Synthetic example · No candidate data</p>
+            <h3>Example API service — Inside the Build</h3>
+            <ul>
+              <li>The candidate began by asking the agent to inspect the service before proposing changes.</li>
+              <li>The first implementation put validation in the route, then moved it to middleware.</li>
+              <li>A failing integration test exposed stale fixture data rather than an API regression.</li>
+            </ul>
+            <h3>Example follow-up question</h3>
+            <p>
+              What made middleware a better boundary for validation than the original route-level approach?
+            </p>
+            <p class="sample-receipt">
+              [4] (claude-code, synthetic-01): “Move the validation into middleware; both handlers
+              will need the same rules.”
+            </p>
+          </article>
         </div>
       </section>
 
@@ -1068,16 +1190,16 @@
               <span class="step-number">03</span>
               <h3>Inside the Build reconstructs the process</h3>
               <p>
-                It finds the relevant sessions and creates instructions for a factual,
-                source-grounded process brief.
+                It finds matching sessions and asks the local agent for a descriptive draft with
+                quoted receipts. Production does not yet verify those citations automatically.
               </p>
             </article>
             <article class="step-card">
               <span class="step-number">04</span>
               <h3>The candidate submits the report</h3>
               <p>
-                The hiring team reads it alongside the code and uses its tailored questions in the
-                next conversation.
+                The Markdown file can be inspected and shared through the organization’s existing
+                take-home workflow. Inside the Build never receives it.
               </p>
             </article>
           </div>
@@ -1096,23 +1218,23 @@
           <div class="trust-grid">
             <article class="trust-item">
               <span class="trust-marker" aria-hidden="true"></span>
-              <h3>Candidate-controlled</h3>
-              <p>The candidate generates the report and decides whether to submit it.</p>
+              <h3>Inspectable artifact</h3>
+              <p>The output is an ordinary Markdown file that can be opened before it is shared.</p>
             </article>
             <article class="trust-item">
               <span class="trust-marker" aria-hidden="true"></span>
               <h3>Local by design</h3>
               <p>
-                No server, database, account, or upload. Processing happens on the candidate’s
-                machine.
+                No Inside the Build server, database, account, hidden upload, or runtime telemetry.
+                Processing happens on the same machine as the coding agent.
               </p>
             </article>
             <article class="trust-item">
               <span class="trust-marker" aria-hidden="true"></span>
               <h3>Bounded to the project</h3>
               <p>
-                Inside the Build searches for sessions associated with the take-home
-                repository—not unrelated work.
+                Event extraction is limited to sessions whose recorded working directory belongs
+                to the current Git repository or one of its worktrees.
               </p>
             </article>
             <article class="trust-item">
@@ -1127,8 +1249,8 @@
               <span class="trust-marker" aria-hidden="true"></span>
               <h3>Open source</h3>
               <p>
-                Candidates and hiring teams can inspect exactly what is read, excluded, and
-                produced.
+                Hiring teams, candidates, and contributors can inspect what is read, excluded, and
+                produced under the Apache-2.0 license.
               </p>
             </article>
           </div>
@@ -1140,15 +1262,27 @@
           <div class="limitations-panel">
             <div>
               <p class="eyebrow">Limitations</p>
-              <h2 id="limitations-title">One project is context, not a complete picture</h2>
+              <h2 id="limitations-title">Beta evidence has boundaries</h2>
             </div>
             <div class="limitations-copy">
               <p>
-                Inside the Build provides a grounded view of how someone approached one assignment
-                with supported tools. It does not prove authorship, detect cheating, measure
-                intelligence, or replace a technical conversation.
+                Inside the Build provides a model-written draft from recorded work in Claude Code
+                or Codex. It does not prove authorship, detect cheating, measure competence, or
+                replace a technical conversation.
               </p>
-              <p>That conversation is the point: the report helps you have a better one.</p>
+              <ul class="limitations-list">
+                <li>Cross-session chronology is not guaranteed.</li>
+                <li>Malformed session lines may be omitted without an exact count.</li>
+                <li>Citation verification is not connected to production generation.</li>
+                <li>Prompt injection, model variance, and missing sessions can affect the draft.</li>
+                <li>Prompts can contain secrets; the beta has no built-in redaction.</li>
+              </ul>
+              <p>
+                Read the
+                <a href="https://github.com/GoldenHCH/inside-the-build/blob/main/docs/limitations.md"
+                  >full known limitations</a
+                > before using it in a real workflow.
+              </p>
             </div>
           </div>
         </div>
@@ -1164,12 +1298,25 @@
           <div class="button-row">
             <a
               class="button button-primary"
-              href="https://github.com/GoldenHCH/takehome-sessions"
+              href="https://www.npmjs.com/package/inside-the-build"
               target="_blank"
               rel="noopener"
-              >Get started on GitHub</a
+              >Install the beta</a
             >
-            <a class="button" href="#sample-report">View the sample report</a>
+            <a
+              class="button"
+              href="https://github.com/GoldenHCH/inside-the-build"
+              target="_blank"
+              rel="noopener"
+              >View on GitHub</a
+            >
+            <a
+              class="button"
+              href="https://discord.gg/2uyJqU9HD"
+              target="_blank"
+              rel="noopener"
+              >Join Discord</a
+            >
           </div>
         </div>
       </section>
@@ -1183,17 +1330,21 @@
           </span>
           <span>Inside the Build</span>
         </a>
-        <span class="footer-note">Open source · Local-first</span>
+        <span class="footer-note">v0.1 beta · Apache-2.0 · Local-first</span>
         <nav class="footer-links" aria-label="Footer navigation">
           <a href="#how-it-works">How it works</a>
           <a href="#sample-report">Sample report</a>
           <a href="#trust">Trust</a>
           <a
-            href="https://github.com/GoldenHCH/takehome-sessions"
+            href="https://github.com/GoldenHCH/inside-the-build"
             target="_blank"
             rel="noopener"
             >GitHub</a
           >
+          <a href="https://www.npmjs.com/package/inside-the-build" target="_blank" rel="noopener"
+            >npm</a
+          >
+          <a href="https://discord.gg/2uyJqU9HD" target="_blank" rel="noopener">Discord</a>
         </nav>
       </div>
     </footer>

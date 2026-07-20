@@ -86,7 +86,7 @@ async function runSubmission(opts: ServerOptions): Promise<{ isError: boolean; t
  * entry point; nothing about the Tool path changes for callers that still prefer it.
  */
 export function createServer(opts: ServerOptions = {}): McpServer {
-  const server = new McpServer({ name: "takehome-submit", version: "0.1.0" });
+  const server = new McpServer({ name: "inside-the-build", version: "0.1.0-beta.1" });
 
   server.registerTool(
     TOOL_NAME,

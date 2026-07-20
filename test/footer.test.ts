@@ -158,7 +158,7 @@ describe("renderFooter", () => {
 
   test("carries every field T10 asks for", () => {
     const f = renderFooter(full, CTX);
-    expect(f).toContain("takehome-sessions 9.9.9"); // plugin version
+    expect(f).toContain("Inside the Build 9.9.9"); // plugin version
     expect(f).toContain("2026-07-17T00:00:00Z"); // generated at
     expect(f).toContain("claude-code 2.1.209"); // per-tool version
     expect(f).toContain("codex 0.143.0");
@@ -231,7 +231,7 @@ describe("renderArtifactPrompt + footer", () => {
   test("the prompt tells the agent to reproduce the footer verbatim", () => {
     const rendered = renderArtifactPrompt(s, CTX, "demo-inside-the-build.md");
     expect(rendered).toContain("## Required footer");
-    expect(rendered).toContain("takehome-sessions 9.9.9");
+    expect(rendered).toContain("Inside the Build 9.9.9");
     expect(rendered).toContain("character for character");
   });
 

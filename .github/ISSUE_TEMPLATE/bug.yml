@@ -1,0 +1,53 @@
+name: Bug report
+description: Report a reproducible problem using synthetic data only.
+title: "[Bug]: "
+labels: ["bug", "needs-triage"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Never attach a real candidate artifact, session history, credential, personal data, or proprietary repository. Report vulnerabilities privately through the Security tab.
+  - type: checkboxes
+    id: safety
+    attributes:
+      label: Data-safety confirmation
+      options:
+        - label: This report and its reproduction contain only synthetic, non-identifying data.
+          required: true
+        - label: I checked the documented known limitations and this is not only a disclosed limitation.
+          required: true
+  - type: input
+    id: version
+    attributes:
+      label: Inside the Build version
+      placeholder: 0.1.0-beta.1
+    validations:
+      required: true
+  - type: dropdown
+    id: agent
+    attributes:
+      label: Coding agent
+      options: [Claude Code, Codex]
+    validations:
+      required: true
+  - type: input
+    id: environment
+    attributes:
+      label: Environment
+      description: Operating system, Node version, and agent version. Remove usernames and local paths.
+    validations:
+      required: true
+  - type: textarea
+    id: reproduce
+    attributes:
+      label: Synthetic reproduction
+      description: Provide the smallest steps and synthetic fixture needed to reproduce the problem.
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: Expected and observed behavior
+    validations:
+      required: true
+

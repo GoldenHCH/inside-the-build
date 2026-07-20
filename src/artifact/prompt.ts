@@ -80,8 +80,8 @@ real text to quote for a claim, don't make that claim.
  * a reviewer recognizes `<project>-inside-the-build.md` sitting next to the submitted code.
  *
  * `repoName` is `path.basename(project.mainRoot)` — a real directory name, which may contain
- * spaces (`AI LMS`) or other characters awkward in a filename. Slugified to a safe, readable
- * token (`AI-LMS`) while preserving case, since that name is the whole point of putting it
+ * spaces (`Sample Project`) or other characters awkward in a filename. Slugified to a safe,
+ * readable token (`Sample-Project`) while preserving case, since that name is the whole point of putting it
  * here. An empty or all-unsafe name falls back to `takehome`, so a valid filename is always
  * produced rather than a bare `-inside-the-build.md`.
  */

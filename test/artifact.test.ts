@@ -58,7 +58,7 @@ describe("ARTIFACT_INSTRUCTIONS", () => {
 
 describe("artifactFileName", () => {
   test("derives <repo>-inside-the-build.md, slugifying spaces in the repo name", () => {
-    expect(artifactFileName("AI LMS")).toBe("AI-LMS-inside-the-build.md");
+    expect(artifactFileName("Sample Project")).toBe("Sample-Project-inside-the-build.md");
     expect(artifactFileName("my-repo")).toBe("my-repo-inside-the-build.md");
   });
 

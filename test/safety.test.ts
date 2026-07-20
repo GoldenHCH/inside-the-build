@@ -93,7 +93,7 @@ describe("resolveProject — worktree trust-root escape", () => {
    * git prints worktree paths verbatim. A directory whose *name* contains
    * `\nworktree <victim>` injects a second root into newline-parsed porcelain — and that
    * victim's sessions then land in an unrelated hiring artifact. Verified end-to-end
-   * before the fix: this repo swept in 25 sessions from `/Users/.../AI LMS`. `-z` splits
+   * before the fix: this repo swept in sessions from `/Users/example/Sample Project`. `-z` splits
    * on NUL, which a path cannot contain, so the newline stays inside one path value.
    */
   test("a newline in the directory name cannot inject a second root", () => {
@@ -128,7 +128,7 @@ describe("resolveProject — worktree trust-root escape", () => {
    * git flags a worktree `prunable` when its registration points at a location that no
    * longer exists. A planted (or merely stale) `.git/worktrees/<id>/gitdir` therefore
    * offers an arbitrary path as a root, and git is explicitly telling us it's bogus.
-   * Before the fix this resolved `/Users/goldenhuang` as a root. No newline needed.
+   * Before the fix this resolved `/Users/example` as a root. No newline needed.
    */
   test("a prunable worktree registration is not trusted as a root", () => {
     const repo = path.join(tmp, "prunable-host");

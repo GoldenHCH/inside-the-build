@@ -1,0 +1,33 @@
+name: Data-safety concern
+description: Report a non-vulnerability concern about privacy, discovery, extraction, or public claims.
+title: "[Data safety]: "
+labels: ["data-safety", "needs-triage"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Do not include real candidate data. If the concern could be exploited or exposes sensitive data, stop and use GitHub private vulnerability reporting instead.
+  - type: checkboxes
+    id: public
+    attributes:
+      label: Public-report confirmation
+      options:
+        - label: This can be discussed publicly and contains only synthetic, non-identifying information.
+          required: true
+  - type: textarea
+    id: concern
+    attributes:
+      label: Concern
+    validations:
+      required: true
+  - type: textarea
+    id: impact
+    attributes:
+      label: Potential impact
+    validations:
+      required: true
+  - type: textarea
+    id: mitigation
+    attributes:
+      label: Suggested mitigation
+
