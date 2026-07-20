@@ -1,281 +1,1201 @@
-<!DOCTYPE html>
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="theme-color" content="#0a0b0b" />
+    <title>Inside the Build — See how they built it</title>
+    <meta
+      name="description"
+      content="Turn a candidate’s Claude Code or Codex sessions into a factual, candidate-controlled account of how they approached a take-home."
+    />
+    <meta property="og:title" content="Inside the Build — See how they built it" />
+    <meta
+      property="og:description"
+      content="A local-first process brief for engineering take-homes. No scoring, no hidden upload, and no surveillance."
+    />
+    <meta property="og:type" content="website" />
+    <meta property="og:url" content="https://goldenhch.github.io/takehome-sessions/" />
+    <meta name="twitter:card" content="summary" />
+    <link
+      rel="icon"
+      type="image/svg+xml"
+      href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Crect width='24' height='24' rx='5' fill='%23121314'/%3E%3Cpath d='M6 8l4 4-4 4' stroke='%234edea3' stroke-width='2' stroke-linecap='round' stroke-linejoin='round' fill='none'/%3E%3Cline x1='12' y1='16' x2='18' y2='16' stroke='%234edea3' stroke-width='2' stroke-linecap='round'/%3E%3C/svg%3E"
+    />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600&amp;family=JetBrains+Mono:wght@400;500&amp;display=swap"
+      rel="stylesheet"
+    />
+    <style>
+      :root {
+        color-scheme: dark;
+        --background: #0a0b0b;
+        --surface: #101212;
+        --surface-raised: #151817;
+        --surface-hover: #1a1e1c;
+        --text: #f1f4f2;
+        --text-muted: #a7b0aa;
+        --text-faint: #737d77;
+        --border: #292e2b;
+        --border-strong: #3a443e;
+        --accent: #50e3a4;
+        --accent-strong: #25c985;
+        --accent-ink: #052418;
+        --max-width: 1184px;
+        --gutter: clamp(20px, 4vw, 48px);
+        --mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+        --sans: "Geist", Inter, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      }
 
-<html class="dark" lang="en"><head>
-<meta charset="utf-8"/>
-<meta content="width=device-width, initial-scale=1.0" name="viewport"/>
-<title>takehome-sessions</title>
-<meta name="description" content="Turn your Claude Code / Codex session history into a submittable process artifact. Runs entirely locally — no server, no database, no upload."/>
-<meta property="og:title" content="takehome-sessions — show your work, automatically"/>
-<meta property="og:description" content="Turn your AI coding session history into a submittable process artifact. Runs locally. Nothing leaves your machine."/>
-<meta property="og:type" content="website"/>
-<meta property="og:url" content="https://goldenhch.github.io/takehome-sessions/"/>
-<link href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Crect width='24' height='24' rx='5' fill='%23121314'/%3E%3Cpath d='M6 8l4 4-4 4' stroke='%234edea3' stroke-width='2' stroke-linecap='round' stroke-linejoin='round' fill='none'/%3E%3Cline x1='12' y1='16' x2='18' y2='16' stroke='%234edea3' stroke-width='2' stroke-linecap='round'/%3E%3C/svg%3E" rel="icon" type="image/svg+xml"/>
-<script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
-<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
-<link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600&amp;family=JetBrains+Mono:wght@400;500&amp;display=swap" rel="stylesheet"/>
-<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
-<script id="tailwind-config">
-      tailwind.config = {
-        darkMode: "class",
-        theme: {
-          extend: {
-            "colors": {
-                    "primary-fixed": "#6ffbbe",
-                    "tertiary-fixed": "#ffdad7",
-                    "outline-variant": "#3c4a42",
-                    "on-surface-variant": "#bbcabf",
-                    "on-secondary": "#313030",
-                    "on-primary-container": "#00422b",
-                    "surface-container-high": "#292a2a",
-                    "on-tertiary-fixed": "#410005",
-                    "error-container": "#93000a",
-                    "secondary-container": "#4a4949",
-                    "primary-fixed-dim": "#4edea3",
-                    "on-primary": "#003824",
-                    "surface-dim": "#121314",
-                    "on-surface": "#e3e2e2",
-                    "outline": "#86948a",
-                    "background": "#121314",
-                    "on-error": "#690005",
-                    "inverse-surface": "#e3e2e2",
-                    "tertiary": "#ffb3af",
-                    "inverse-on-surface": "#303031",
-                    "on-background": "#e3e2e2",
-                    "tertiary-fixed-dim": "#ffb3af",
-                    "inverse-primary": "#006c49",
-                    "primary-container": "#10b981",
-                    "surface-tint": "#4edea3",
-                    "on-tertiary-container": "#711419",
-                    "on-tertiary": "#650911",
-                    "surface-bright": "#393939",
-                    "tertiary-container": "#fc7c78",
-                    "on-secondary-container": "#bab8b7",
-                    "secondary-fixed-dim": "#c9c6c5",
-                    "on-primary-fixed": "#002113",
-                    "surface": "#121314",
-                    "surface-container-lowest": "#0d0e0f",
-                    "on-secondary-fixed": "#1c1b1b",
-                    "on-primary-fixed-variant": "#005236",
-                    "primary": "#4edea3",
-                    "on-secondary-fixed-variant": "#474646",
-                    "error": "#ffb4ab",
-                    "surface-variant": "#343535",
-                    "surface-container": "#1f2020",
-                    "secondary-fixed": "#e5e2e1",
-                    "secondary": "#c9c6c5",
-                    "surface-container-low": "#1b1c1c",
-                    "on-error-container": "#ffdad6",
-                    "on-tertiary-fixed-variant": "#842225",
-                    "surface-container-highest": "#343535"
-            },
-            "borderRadius": {
-                    "DEFAULT": "0.125rem",
-                    "lg": "0.25rem",
-                    "xl": "0.5rem",
-                    "full": "0.75rem"
-            },
-            "spacing": {
-                    "sm": "8px",
-                    "xs": "4px",
-                    "xl": "48px",
-                    "gutter": "24px",
-                    "container-max": "1200px",
-                    "md": "16px",
-                    "lg": "24px",
-                    "base": "4px"
-            },
-            "fontFamily": {
-                    "headline-lg-mobile": ["Geist"],
-                    "code-block": ["JetBrains Mono"],
-                    "headline-lg": ["Geist"],
-                    "headline-xl": ["Geist"],
-                    "body-md": ["Geist"],
-                    "label-sm": ["JetBrains Mono"],
-                    "body-lg": ["Geist"],
-                    "headline-md": ["Geist"]
-            },
-            "fontSize": {
-                    "headline-lg-mobile": ["24px", {"lineHeight": "1.3", "fontWeight": "600"}],
-                    "code-block": ["14px", {"lineHeight": "1.7", "fontWeight": "400"}],
-                    "headline-lg": ["32px", {"lineHeight": "1.25", "letterSpacing": "-0.02em", "fontWeight": "600"}],
-                    "headline-xl": ["48px", {"lineHeight": "1.2", "letterSpacing": "-0.02em", "fontWeight": "600"}],
-                    "body-md": ["14px", {"lineHeight": "1.5", "fontWeight": "400"}],
-                    "label-sm": ["12px", {"lineHeight": "1", "letterSpacing": "0.05em", "fontWeight": "500"}],
-                    "body-lg": ["16px", {"lineHeight": "1.6", "fontWeight": "400"}],
-                    "headline-md": ["20px", {"lineHeight": "1.4", "fontWeight": "500"}]
-            }
-          }
+      *,
+      *::before,
+      *::after {
+        box-sizing: border-box;
+      }
+
+      html {
+        scroll-behavior: smooth;
+        scroll-padding-top: 104px;
+      }
+
+      body {
+        margin: 0;
+        min-width: 320px;
+        background: var(--background);
+        color: var(--text);
+        font-family: var(--sans);
+        font-size: 16px;
+        line-height: 1.6;
+        -webkit-font-smoothing: antialiased;
+      }
+
+      a {
+        color: inherit;
+        text-decoration: none;
+      }
+
+      a:focus-visible {
+        outline: 3px solid var(--accent);
+        outline-offset: 4px;
+        border-radius: 3px;
+      }
+
+      .skip-link {
+        position: fixed;
+        top: 12px;
+        left: 12px;
+        z-index: 200;
+        padding: 10px 14px;
+        background: var(--accent);
+        color: var(--accent-ink);
+        font-family: var(--mono);
+        font-size: 12px;
+        font-weight: 500;
+        transform: translateY(-160%);
+        transition: transform 160ms ease;
+      }
+
+      .skip-link:focus {
+        transform: translateY(0);
+      }
+
+      .site-header {
+        position: sticky;
+        top: 0;
+        z-index: 100;
+        border-bottom: 1px solid var(--border);
+        background: rgba(10, 11, 11, 0.9);
+        -webkit-backdrop-filter: blur(18px);
+        backdrop-filter: blur(18px);
+      }
+
+      .nav-shell,
+      .container {
+        width: min(100%, calc(var(--max-width) + (var(--gutter) * 2)));
+        margin-inline: auto;
+        padding-inline: var(--gutter);
+      }
+
+      .nav-shell {
+        min-height: 72px;
+        display: flex;
+        align-items: center;
+        gap: 32px;
+      }
+
+      .brand {
+        display: inline-flex;
+        align-items: center;
+        gap: 11px;
+        flex: none;
+        font-size: 17px;
+        font-weight: 600;
+        letter-spacing: -0.02em;
+      }
+
+      .brand-mark {
+        display: grid;
+        grid-template-columns: repeat(2, 5px);
+        grid-template-rows: repeat(2, 5px);
+        gap: 3px;
+        width: 18px;
+        height: 18px;
+      }
+
+      .brand-mark span {
+        border: 1px solid var(--border-strong);
+        background: var(--surface-raised);
+      }
+
+      .brand-mark span:first-child,
+      .brand-mark span:last-child {
+        border-color: var(--accent-strong);
+        background: var(--accent);
+      }
+
+      .nav-links {
+        display: flex;
+        align-items: center;
+        justify-content: flex-end;
+        gap: 6px;
+        margin-left: auto;
+      }
+
+      .nav-link {
+        padding: 8px 10px;
+        color: var(--text-muted);
+        font-family: var(--mono);
+        font-size: 11px;
+        font-weight: 500;
+        letter-spacing: 0.02em;
+        transition: color 160ms ease, background 160ms ease;
+      }
+
+      .nav-link:hover {
+        background: var(--surface-raised);
+        color: var(--text);
+      }
+
+      .button {
+        min-height: 44px;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: 10px;
+        padding: 11px 17px;
+        border: 1px solid var(--border-strong);
+        border-radius: 3px;
+        background: transparent;
+        color: var(--text);
+        font-family: var(--mono);
+        font-size: 12px;
+        font-weight: 500;
+        line-height: 1.2;
+        text-align: center;
+        transition: border-color 160ms ease, background 160ms ease, color 160ms ease,
+          transform 160ms ease;
+      }
+
+      .button:hover {
+        border-color: var(--text-faint);
+        background: var(--surface-hover);
+        transform: translateY(-1px);
+      }
+
+      .button-primary {
+        border-color: var(--accent);
+        background: var(--accent);
+        color: var(--accent-ink);
+      }
+
+      .button-primary:hover {
+        border-color: #78edba;
+        background: #78edba;
+      }
+
+      .nav-cta {
+        min-height: 38px;
+        padding: 9px 13px;
+        flex: none;
+      }
+
+      main {
+        overflow: hidden;
+      }
+
+      section {
+        scroll-margin-top: 104px;
+      }
+
+      .hero {
+        position: relative;
+        min-height: min(830px, calc(100vh - 72px));
+        display: flex;
+        align-items: center;
+        padding-block: clamp(104px, 13vw, 164px);
+        border-bottom: 1px solid var(--border);
+        isolation: isolate;
+      }
+
+      .hero::before {
+        content: "";
+        position: absolute;
+        z-index: -2;
+        inset: 0;
+        background-image: linear-gradient(rgba(80, 227, 164, 0.035) 1px, transparent 1px),
+          linear-gradient(90deg, rgba(80, 227, 164, 0.035) 1px, transparent 1px);
+        background-size: 64px 64px;
+        mask-image: linear-gradient(to right, #000 0%, transparent 82%);
+      }
+
+      .hero::after {
+        content: "";
+        position: absolute;
+        z-index: -1;
+        top: 7%;
+        right: -18%;
+        width: 60vw;
+        height: 60vw;
+        max-width: 820px;
+        max-height: 820px;
+        border-radius: 50%;
+        background: radial-gradient(circle, rgba(80, 227, 164, 0.09), transparent 68%);
+        pointer-events: none;
+      }
+
+      .hero-content {
+        max-width: 1010px;
+      }
+
+      .eyebrow {
+        margin: 0 0 24px;
+        color: var(--accent);
+        font-family: var(--mono);
+        font-size: 11px;
+        font-weight: 500;
+        line-height: 1.4;
+        letter-spacing: 0.11em;
+        text-transform: uppercase;
+      }
+
+      h1,
+      h2,
+      h3,
+      p {
+        margin-top: 0;
+      }
+
+      h1 {
+        max-width: 990px;
+        margin-bottom: 32px;
+        font-size: clamp(50px, 7.2vw, 88px);
+        font-weight: 600;
+        line-height: 0.99;
+        letter-spacing: -0.058em;
+        text-wrap: balance;
+      }
+
+      .hero-lede {
+        max-width: 780px;
+        margin-bottom: 34px;
+        color: #c1c9c4;
+        font-size: clamp(18px, 2.1vw, 22px);
+        line-height: 1.55;
+      }
+
+      .button-row {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 12px;
+      }
+
+      .hero-note {
+        display: flex;
+        align-items: flex-start;
+        gap: 10px;
+        max-width: 640px;
+        margin: 27px 0 0;
+        color: var(--text-muted);
+        font-family: var(--mono);
+        font-size: 11px;
+        line-height: 1.65;
+      }
+
+      .hero-note::before {
+        content: "";
+        width: 7px;
+        height: 7px;
+        flex: none;
+        margin-top: 5px;
+        border-radius: 50%;
+        background: var(--accent);
+        box-shadow: 0 0 0 4px rgba(80, 227, 164, 0.1);
+      }
+
+      .section {
+        padding-block: clamp(88px, 11vw, 140px);
+        border-bottom: 1px solid var(--border);
+      }
+
+      .section-header {
+        display: grid;
+        grid-template-columns: minmax(0, 0.82fr) minmax(0, 1.18fr);
+        gap: clamp(40px, 8vw, 112px);
+        align-items: end;
+        margin-bottom: clamp(50px, 7vw, 82px);
+      }
+
+      .section-title-wrap .eyebrow {
+        margin-bottom: 17px;
+      }
+
+      h2 {
+        margin-bottom: 0;
+        font-size: clamp(38px, 5vw, 60px);
+        font-weight: 600;
+        line-height: 1.04;
+        letter-spacing: -0.046em;
+        text-wrap: balance;
+      }
+
+      .section-intro {
+        max-width: 590px;
+        margin: 0;
+        color: var(--text-muted);
+        font-size: 18px;
+        line-height: 1.7;
+      }
+
+      .section-intro p {
+        margin-bottom: 20px;
+        color: inherit;
+      }
+
+      .section-intro p:last-child {
+        margin-bottom: 0;
+      }
+
+      .comparison-grid {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        border: 1px solid var(--border);
+        background: var(--surface);
+      }
+
+      .comparison-card {
+        min-height: 405px;
+        padding: clamp(30px, 5vw, 52px);
+      }
+
+      .comparison-card + .comparison-card {
+        border-left: 1px solid var(--border);
+      }
+
+      .comparison-card-featured {
+        position: relative;
+        background: var(--surface-raised);
+      }
+
+      .comparison-card-featured::before {
+        content: "";
+        position: absolute;
+        inset: -1px auto -1px -1px;
+        width: 2px;
+        background: var(--accent);
+      }
+
+      h3 {
+        margin-bottom: 22px;
+        font-size: clamp(22px, 2.8vw, 29px);
+        font-weight: 500;
+        line-height: 1.2;
+        letter-spacing: -0.025em;
+      }
+
+      .clean-list {
+        margin: 0;
+        padding: 0;
+        list-style: none;
+      }
+
+      .clean-list li {
+        position: relative;
+        padding: 13px 0 13px 24px;
+        border-top: 1px solid var(--border);
+        color: var(--text-muted);
+      }
+
+      .clean-list li::before {
+        content: "";
+        position: absolute;
+        top: 23px;
+        left: 2px;
+        width: 7px;
+        height: 7px;
+        border: 1px solid var(--text-faint);
+      }
+
+      .comparison-card-featured .clean-list li::before {
+        border-color: var(--accent);
+        background: var(--accent);
+      }
+
+      .report-actions {
+        margin: -30px 0 36px;
+      }
+
+      .report-preview {
+        position: relative;
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        border: 1px solid var(--border-strong);
+        background: var(--surface);
+        scroll-margin-top: 146px;
+      }
+
+      .report-preview::before {
+        content: "PROCESS BRIEF";
+        position: absolute;
+        right: 20px;
+        top: -29px;
+        color: var(--text-faint);
+        font-family: var(--mono);
+        font-size: 10px;
+        letter-spacing: 0.12em;
+      }
+
+      .report-item {
+        min-height: 275px;
+        padding: clamp(28px, 5vw, 48px);
+      }
+
+      .report-item:nth-child(even) {
+        border-left: 1px solid var(--border);
+      }
+
+      .report-item:nth-child(n + 3) {
+        border-top: 1px solid var(--border);
+      }
+
+      .report-index,
+      .step-number {
+        display: block;
+        margin-bottom: 40px;
+        color: var(--accent);
+        font-family: var(--mono);
+        font-size: 11px;
+        letter-spacing: 0.08em;
+      }
+
+      .report-item h3 {
+        margin-bottom: 13px;
+      }
+
+      .report-item p,
+      .step-card p,
+      .trust-item p {
+        margin-bottom: 0;
+        color: var(--text-muted);
+      }
+
+      .steps-grid {
+        display: grid;
+        grid-template-columns: repeat(4, minmax(0, 1fr));
+        border-top: 1px solid var(--border-strong);
+      }
+
+      .step-card {
+        min-height: 385px;
+        padding: 32px 28px 36px;
+        border-bottom: 1px solid var(--border);
+      }
+
+      .step-card + .step-card {
+        border-left: 1px solid var(--border);
+      }
+
+      .step-number {
+        margin-bottom: 74px;
+        font-size: 12px;
+      }
+
+      .step-card h3 {
+        margin-bottom: 15px;
+        font-size: 21px;
+        line-height: 1.25;
+      }
+
+      .trust-grid {
+        display: grid;
+        grid-template-columns: repeat(6, minmax(0, 1fr));
+        border: 1px solid var(--border);
+        background: var(--surface);
+      }
+
+      .trust-item {
+        position: relative;
+        grid-column: span 2;
+        min-height: 270px;
+        padding: clamp(28px, 4vw, 40px);
+      }
+
+      .trust-item:not(:nth-child(3)) {
+        border-right: 1px solid var(--border);
+      }
+
+      .trust-item:nth-child(n + 4) {
+        grid-column: span 3;
+        border-top: 1px solid var(--border);
+      }
+
+      .trust-item:nth-child(3) {
+        border-right: 0;
+      }
+
+      .trust-item:nth-child(4) {
+        border-right: 1px solid var(--border);
+      }
+
+      .trust-marker {
+        display: block;
+        width: 12px;
+        height: 12px;
+        margin-bottom: 48px;
+        border: 1px solid var(--accent);
+      }
+
+      .trust-item:nth-child(even) .trust-marker {
+        background: var(--accent);
+      }
+
+      .trust-item h3 {
+        margin-bottom: 14px;
+        font-size: 22px;
+      }
+
+      .limitations {
+        background: var(--surface);
+      }
+
+      .limitations-panel {
+        display: grid;
+        grid-template-columns: 0.72fr 1.28fr;
+        gap: clamp(44px, 9vw, 132px);
+        align-items: start;
+        padding-left: clamp(24px, 5vw, 56px);
+        border-left: 2px solid var(--accent);
+      }
+
+      .limitations-panel h2 {
+        max-width: 460px;
+      }
+
+      .limitations-copy {
+        max-width: 610px;
+        padding-top: 34px;
+      }
+
+      .limitations-copy p {
+        color: var(--text-muted);
+        font-size: 18px;
+        line-height: 1.72;
+      }
+
+      .limitations-copy p:last-child {
+        margin-bottom: 0;
+        color: var(--text);
+      }
+
+      .final-cta {
+        position: relative;
+        padding-block: clamp(100px, 14vw, 176px);
+        text-align: center;
+      }
+
+      .final-cta::before {
+        content: "";
+        position: absolute;
+        top: 0;
+        left: 50%;
+        width: 1px;
+        height: 48px;
+        background: var(--accent);
+      }
+
+      .final-cta h2 {
+        max-width: 850px;
+        margin: 0 auto 26px;
+      }
+
+      .final-cta p {
+        max-width: 650px;
+        margin: 0 auto 36px;
+        color: var(--text-muted);
+        font-size: 19px;
+      }
+
+      .final-cta .button-row {
+        justify-content: center;
+      }
+
+      .site-footer {
+        border-top: 1px solid var(--border);
+        background: var(--surface);
+      }
+
+      .footer-inner {
+        min-height: 116px;
+        display: flex;
+        align-items: center;
+        gap: 30px;
+      }
+
+      .footer-note {
+        color: var(--text-faint);
+        font-family: var(--mono);
+        font-size: 10px;
+      }
+
+      .footer-links {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        margin-left: auto;
+      }
+
+      .footer-links a {
+        padding: 8px;
+        color: var(--text-muted);
+        font-family: var(--mono);
+        font-size: 10px;
+        transition: color 160ms ease;
+      }
+
+      .footer-links a:hover {
+        color: var(--accent);
+      }
+
+      @media (max-width: 980px) {
+        .section-header,
+        .limitations-panel {
+          grid-template-columns: 1fr;
+          gap: 30px;
+        }
+
+        .section-intro {
+          max-width: 720px;
+        }
+
+        .steps-grid {
+          grid-template-columns: repeat(2, minmax(0, 1fr));
+        }
+
+        .step-card:nth-child(3) {
+          border-left: 0;
+        }
+
+        .step-card:nth-child(n + 3) {
+          border-top: 1px solid var(--border);
+        }
+
+        .step-number {
+          margin-bottom: 48px;
+        }
+
+        .limitations-copy {
+          padding-top: 0;
         }
       }
-    </script>
-<style>
-        body { background-color: #0a0a0a; color: #e3e2e2; }
-        .glass-card { background: #111111; border: 1px solid #262626; }
-        .tech-border { border: 1px solid #262626; }
-        .tech-bg { background-color: #171717; }
-        .hover-lift:hover { transform: translateY(-2px); transition: transform 0.2s ease; }
+
+      @media (max-width: 760px) {
+        html {
+          scroll-padding-top: 128px;
+        }
+
+        section {
+          scroll-margin-top: 128px;
+        }
+
+        .nav-shell {
+          min-height: 0;
+          padding-top: 10px;
+          padding-bottom: 9px;
+          flex-wrap: wrap;
+          gap: 8px 16px;
+        }
+
+        .brand {
+          font-size: 15px;
+        }
+
+        .nav-cta {
+          min-height: 36px;
+          margin-left: auto;
+          padding: 8px 10px;
+          font-size: 10px;
+        }
+
+        .nav-links {
+          order: 3;
+          width: calc(100% + (var(--gutter) * 2));
+          margin: 0 calc(var(--gutter) * -1);
+          padding-inline: var(--gutter);
+          justify-content: flex-start;
+          overflow-x: auto;
+          scrollbar-width: none;
+        }
+
+        .nav-links::-webkit-scrollbar {
+          display: none;
+        }
+
+        .nav-link {
+          flex: none;
+          padding: 6px 8px;
+          font-size: 10px;
+        }
+
+        .hero {
+          min-height: auto;
+          padding-block: 92px 100px;
+        }
+
+        .hero::before {
+          background-size: 40px 40px;
+        }
+
+        h1 {
+          font-size: clamp(44px, 13.5vw, 64px);
+          line-height: 1.01;
+        }
+
+        .hero-lede {
+          font-size: 18px;
+        }
+
+        .comparison-grid,
+        .report-preview,
+        .steps-grid,
+        .trust-grid {
+          grid-template-columns: 1fr;
+        }
+
+        .comparison-card {
+          min-height: 0;
+        }
+
+        .comparison-card + .comparison-card {
+          border-top: 1px solid var(--border);
+          border-left: 0;
+        }
+
+        .comparison-card-featured::before {
+          inset: -1px -1px auto;
+          width: auto;
+          height: 2px;
+        }
+
+        .report-item {
+          min-height: 0;
+        }
+
+        .report-item:nth-child(even) {
+          border-left: 0;
+        }
+
+        .report-item:nth-child(n + 2) {
+          border-top: 1px solid var(--border);
+        }
+
+        .report-index {
+          margin-bottom: 30px;
+        }
+
+        .step-card {
+          min-height: 0;
+        }
+
+        .step-card + .step-card,
+        .step-card:nth-child(3) {
+          border-top: 1px solid var(--border);
+          border-left: 0;
+        }
+
+        .trust-item,
+        .trust-item:nth-child(n + 4) {
+          grid-column: span 1;
+          min-height: 0;
+          border-top: 1px solid var(--border);
+          border-right: 0;
+        }
+
+        .trust-item:first-child {
+          border-top: 0;
+        }
+
+        .trust-item:nth-child(4) {
+          border-right: 0;
+        }
+
+        .trust-marker {
+          margin-bottom: 36px;
+        }
+
+        .footer-inner {
+          padding-block: 28px;
+          flex-wrap: wrap;
+          gap: 16px 24px;
+        }
+
+        .footer-links {
+          width: 100%;
+          margin-left: -8px;
+          flex-wrap: wrap;
+        }
+      }
+
+      @media (max-width: 520px) {
+        .button-row {
+          display: grid;
+          grid-template-columns: 1fr;
+        }
+
+        .button {
+          width: 100%;
+        }
+
+        .nav-cta {
+          width: auto;
+        }
+
+        .hero-note {
+          font-size: 10px;
+        }
+      }
+
+      @media (prefers-reduced-motion: reduce) {
+        html {
+          scroll-behavior: auto;
+        }
+
+        *,
+        *::before,
+        *::after {
+          transition-duration: 0.01ms !important;
+        }
+      }
     </style>
-</head>
-<body class="antialiased min-h-screen flex flex-col font-body-md text-body-md">
-<!-- TopNavBar -->
-<header class="bg-background dark:bg-background text-primary dark:text-primary docked full-width top-0 sticky border-b border-outline-variant dark:border-outline-variant flat no shadows z-50">
-<div class="flex justify-between items-center w-full px-gutter h-16 max-w-container-max mx-auto">
-<div class="flex items-center gap-lg">
-<div class="font-headline-md text-headline-md font-bold text-on-background dark:text-on-background">takehome-sessions</div>
-<nav class="hidden md:flex gap-lg">
-<a class="text-on-surface-variant hover:text-on-surface transition-colors font-label-sm text-label-sm hover:bg-surface-container-highest/50 transition-all duration-200 px-sm py-xs rounded" href="#how-it-works">Features</a>
-<a class="text-on-surface-variant hover:text-on-surface transition-colors font-label-sm text-label-sm hover:bg-surface-container-highest/50 transition-all duration-200 px-sm py-xs rounded" href="https://github.com/GoldenHCH/takehome-sessions#readme" target="_blank" rel="noopener">Docs</a>
-</nav>
-</div>
-<div class="flex items-center gap-md">
-<a class="text-on-surface-variant hover:text-on-surface transition-colors hover:bg-surface-container-highest/50 transition-all duration-200 p-xs rounded flex items-center justify-center" href="https://www.npmjs.com/package/takehome-sessions" aria-label="npm package" target="_blank" rel="noopener">
-<span class="material-symbols-outlined" data-icon="terminal">terminal</span>
-</a>
-<a class="text-on-surface-variant hover:text-on-surface transition-colors hover:bg-surface-container-highest/50 transition-all duration-200 p-xs rounded flex items-center justify-center" href="https://github.com/GoldenHCH/takehome-sessions" aria-label="GitHub repository" target="_blank" rel="noopener">
-<span class="material-symbols-outlined" data-icon="code">code</span>
-</a>
-<a class="bg-primary-container text-on-primary-fixed font-label-sm text-label-sm px-md py-sm rounded hover:bg-primary transition-colors" href="#install">Get Started</a>
-</div>
-</div>
-</header>
-<main class="flex-grow flex flex-col items-center w-full px-gutter max-w-container-max mx-auto py-xl gap-xl">
-<!-- Hero Section -->
-<section class="w-full flex flex-col items-center text-center py-xl gap-lg mt-xl">
-<h1 class="font-headline-xl text-headline-xl text-on-background max-w-3xl">Show your work, automatically</h1>
-<p class="font-body-lg text-body-lg text-on-surface-variant max-w-2xl">Turn your AI coding session history into a submittable process artifact. Runs locally. Nothing leaves your machine.</p>
-<div id="install" class="tech-bg tech-border rounded-lg p-sm flex items-center gap-md mt-md w-full max-w-xl hover-lift">
-<span class="font-code-block text-code-block text-primary-fixed w-full text-left pl-sm overflow-x-auto whitespace-nowrap">npx github:GoldenHCH/takehome-sessions ./my-project</span>
-<button id="copy-command-btn" aria-label="Copy to clipboard" class="text-on-surface-variant hover:text-on-surface p-xs flex items-center justify-center">
-<span id="copy-icon" class="material-symbols-outlined text-[18px]">content_copy</span>
-</button>
-</div>
-<div class="flex flex-col sm:flex-row gap-md mt-sm w-full max-w-xl justify-center">
-<a class="bg-primary-container text-on-primary-fixed font-label-sm text-label-sm px-lg py-md rounded text-center hover:bg-primary transition-colors flex-1" href="https://github.com/GoldenHCH/takehome-sessions" target="_blank" rel="noopener">View on GitHub</a>
-<!-- TODO: replace with real Discord invite once the server exists -->
-<a class="bg-transparent border border-outline-variant text-on-surface font-label-sm text-label-sm px-lg py-md rounded text-center hover:bg-surface-container-highest transition-colors flex-1" href="https://discord.gg/TODO-REPLACE" target="_blank" rel="noopener">Join Discord</a>
-</div>
-</section>
-<!-- How it works -->
-<section id="how-it-works" class="w-full py-xl mt-xl">
-<h2 class="font-headline-lg text-headline-lg text-on-background mb-xl text-center">How it works</h2>
-<div class="grid grid-cols-1 md:grid-cols-3 gap-lg">
-<div class="glass-card p-lg rounded-lg hover-lift flex flex-col gap-sm">
-<div class="w-8 h-8 rounded-full tech-bg tech-border flex items-center justify-center font-code-block text-primary-fixed mb-sm">1</div>
-<h3 class="font-headline-md text-headline-md text-on-background">Finish your take-home</h3>
-<p class="text-on-surface-variant">Complete your coding assignment as you normally would, using your preferred AI tools.</p>
-</div>
-<div class="glass-card p-lg rounded-lg hover-lift flex flex-col gap-sm">
-<div class="w-8 h-8 rounded-full tech-bg tech-border flex items-center justify-center font-code-block text-primary-fixed mb-sm">2</div>
-<h3 class="font-headline-md text-headline-md text-on-background">Run the CLI</h3>
-<p class="text-on-surface-variant">Execute the command. It automatically locates your local Claude Code or Codex sessions.</p>
-</div>
-<div class="glass-card p-lg rounded-lg hover-lift flex flex-col gap-sm">
-<div class="w-8 h-8 rounded-full tech-bg tech-border flex items-center justify-center font-code-block text-primary-fixed mb-sm">3</div>
-<h3 class="font-headline-md text-headline-md text-on-background">Get a markdown artifact</h3>
-<p class="text-on-surface-variant">Receive a clean, formatted markdown file detailing your process, ready for submission.</p>
-</div>
-</div>
-</section>
-<!-- Trust Section -->
-<section id="trust" class="w-full py-xl border-t border-outline-variant">
-<div class="grid grid-cols-1 md:grid-cols-3 gap-lg text-center">
-<div class="flex flex-col items-center gap-sm">
-<span class="material-symbols-outlined text-primary text-[32px] mb-xs">shield_lock</span>
-<h4 class="font-headline-md text-headline-md text-on-background">No server. No upload.</h4>
-<p class="text-on-surface-variant text-sm">Your code stays yours. All processing happens entirely on your local machine.</p>
-</div>
-<div class="flex flex-col items-center gap-sm">
-<span class="material-symbols-outlined text-primary text-[32px] mb-xs">model_training</span>
-<h4 class="font-headline-md text-headline-md text-on-background">Works with Claude Code &amp; Codex</h4>
-<p class="text-on-surface-variant text-sm">Built to interface seamlessly with the leading AI coding assistants.</p>
-</div>
-<div class="flex flex-col items-center gap-sm">
-<span class="material-symbols-outlined text-primary text-[32px] mb-xs">code_blocks</span>
-<h4 class="font-headline-md text-headline-md text-on-background">Open source</h4>
-<p class="text-on-surface-variant text-sm">Inspect the code yourself. Contribute, fork, and verify our claims.</p>
-</div>
-</div>
-</section>
-<!-- Example Output -->
-<section class="w-full py-xl mb-xl">
-<h2 class="font-headline-lg text-headline-lg text-on-background mb-lg text-center">Example output</h2>
-<div class="tech-bg tech-border rounded-lg p-lg max-w-4xl mx-auto w-full font-code-block text-code-block text-on-surface overflow-hidden hover-lift">
-<div class="flex items-center gap-sm mb-md border-b border-outline-variant pb-sm">
-<span class="w-3 h-3 rounded-full bg-error"></span>
-<span class="w-3 h-3 rounded-full bg-tertiary"></span>
-<span class="w-3 h-3 rounded-full bg-primary-container"></span>
-<span class="ml-sm text-on-surface-variant font-label-sm opacity-70">session_artifact.md</span>
-</div>
-<div class="flex flex-col gap-md opacity-90">
-<div>
-<span class="text-primary">#</span> Session Summary<br/>
-<span class="text-on-surface-variant mt-xs block pl-md">Analyzed 3 distinct AI interaction sessions to build the authentication module...</span>
-</div>
-<div>
-<span class="text-primary">##</span> Model Usage<br/>
-<span class="text-on-surface-variant mt-xs block pl-md">Claude 3.5 Sonnet: 45 prompts<br/>Codex: 12 inline completions</span>
-</div>
-<div>
-<span class="text-primary">##</span> Key Decisions<br/>
-<ul class="pl-lg mt-xs text-on-surface-variant list-disc list-inside">
-<li><span class="text-on-surface">Implemented JWT strategy</span> over session cookies based on requirement document.</li>
-<li>Refactored <span class="text-tertiary-fixed bg-surface-container px-xs rounded">auth-middleware.ts</span> for better error handling.</li>
-</ul>
-</div>
-</div>
-</div>
-</section>
-</main>
-<!-- Footer -->
-<footer class="bg-background dark:bg-background text-primary dark:text-primary w-full py-xl px-gutter max-w-container-max mx-auto flex flex-col md:flex-row justify-between items-center gap-md border-t border-outline-variant dark:border-outline-variant flat no shadows">
-<div class="flex items-center gap-md">
-<div class="font-headline-sm text-headline-sm font-bold text-on-background">takehome-sessions</div>
-<span class="text-on-surface-variant text-sm">© 2026 takehome-sessions · v0.1.0</span>
-</div>
-<div class="flex gap-lg">
-<a class="text-on-surface-variant hover:text-primary transition-colors font-label-sm text-label-sm" href="https://github.com/GoldenHCH/takehome-sessions" target="_blank" rel="noopener">GitHub</a>
-<!-- TODO: replace with real Discord invite once the server exists -->
-<a class="text-on-surface-variant hover:text-primary transition-colors font-label-sm text-label-sm" href="https://discord.gg/TODO-REPLACE" target="_blank" rel="noopener">Discord</a>
-<a class="text-on-surface-variant hover:text-primary transition-colors font-label-sm text-label-sm" href="https://github.com/GoldenHCH/takehome-sessions#readme" target="_blank" rel="noopener">Documentation</a>
-<a class="text-on-surface-variant hover:text-primary transition-colors font-label-sm text-label-sm" href="#trust">Privacy</a>
-</div>
-</footer>
-<script>
-      (function () {
-        var btn = document.getElementById('copy-command-btn');
-        var icon = document.getElementById('copy-icon');
-        var command = 'npx github:GoldenHCH/takehome-sessions ./my-project';
-        function fallbackCopy(text) {
-          var textarea = document.createElement('textarea');
-          textarea.value = text;
-          textarea.style.position = 'fixed';
-          textarea.style.opacity = '0';
-          document.body.appendChild(textarea);
-          textarea.select();
-          var ok = false;
-          try { ok = document.execCommand('copy'); } catch (e) { ok = false; }
-          document.body.removeChild(textarea);
-          return ok;
-        }
-        function showFeedback(success) {
-          icon.textContent = success ? 'check' : 'error';
-          btn.setAttribute('aria-label', success ? 'Copied' : 'Copy failed — select and copy manually');
-          setTimeout(function () {
-            icon.textContent = 'content_copy';
-            btn.setAttribute('aria-label', 'Copy to clipboard');
-          }, 1500);
-        }
-        btn.addEventListener('click', function () {
-          if (navigator.clipboard && navigator.clipboard.writeText) {
-            navigator.clipboard.writeText(command).then(function () {
-              showFeedback(true);
-            }, function () {
-              showFeedback(fallbackCopy(command));
-            });
-          } else {
-            showFeedback(fallbackCopy(command));
-          }
-        });
-      })();
-    </script>
-</body></html>
+  </head>
+  <body id="top">
+    <a class="skip-link" href="#main-content">Skip to content</a>
+
+    <header class="site-header">
+      <nav class="nav-shell" aria-label="Primary navigation">
+        <a class="brand" href="#top" aria-label="Inside the Build, home">
+          <span class="brand-mark" aria-hidden="true">
+            <span></span><span></span><span></span><span></span>
+          </span>
+          <span>Inside the Build</span>
+        </a>
+        <div class="nav-links">
+          <a class="nav-link" href="#how-it-works">How it works</a>
+          <a class="nav-link" href="#sample-report">Sample report</a>
+          <a class="nav-link" href="#trust">Trust</a>
+          <a
+            class="nav-link"
+            href="https://github.com/GoldenHCH/takehome-sessions"
+            target="_blank"
+            rel="noopener"
+            >GitHub</a
+          >
+        </div>
+        <a
+          class="button button-primary nav-cta"
+          href="https://github.com/GoldenHCH/takehome-sessions"
+          target="_blank"
+          rel="noopener"
+          >Use it in a take-home</a
+        >
+      </nav>
+    </header>
+
+    <main id="main-content">
+      <section class="hero" aria-labelledby="hero-title">
+        <div class="container">
+          <div class="hero-content">
+            <p class="eyebrow">OPEN SOURCE · LOCAL-FIRST · CANDIDATE-CONTROLLED</p>
+            <h1 id="hero-title">A take-home shows what they built. See how they built it.</h1>
+            <p class="hero-lede">
+              Inside the Build turns a candidate’s Claude Code or Codex sessions into a factual
+              account of how they approached the work—their decisions, corrections, verification
+              steps, and the questions worth exploring together.
+            </p>
+            <div class="button-row">
+              <a class="button button-primary" href="#sample-report">View a sample report</a>
+              <a
+                class="button"
+                href="https://github.com/GoldenHCH/takehome-sessions"
+                target="_blank"
+                rel="noopener"
+                >Use it in your next take-home</a
+              >
+            </div>
+            <p class="hero-note">
+              No scoring. No hidden upload. The candidate chooses what to submit.
+            </p>
+          </div>
+        </div>
+      </section>
+
+      <section class="section" id="problem" aria-labelledby="problem-title">
+        <div class="container">
+          <div class="section-header">
+            <div class="section-title-wrap">
+              <p class="eyebrow">The problem</p>
+              <h2 id="problem-title">Polished code is only the endpoint</h2>
+            </div>
+            <div class="section-intro">
+              <p>
+                A repository can show whether the solution works. It rarely shows how the engineer
+                framed the problem, responded when an approach failed, directed their tools, or
+                verified the result.
+              </p>
+              <p>Inside the Build adds that missing context without introducing another test.</p>
+            </div>
+          </div>
+
+          <div class="comparison-grid">
+            <article class="comparison-card">
+              <h3>The submitted code shows</h3>
+              <ul class="clean-list">
+                <li>The final architecture</li>
+                <li>Implementation quality</li>
+                <li>Test coverage</li>
+                <li>Scope and completeness</li>
+              </ul>
+            </article>
+            <article class="comparison-card comparison-card-featured">
+              <h3>Inside the Build shows</h3>
+              <ul class="clean-list">
+                <li>How the candidate approached the problem</li>
+                <li>Decisions and tradeoffs they encountered</li>
+                <li>Corrections and changes in direction</li>
+                <li>How they worked with AI coding tools</li>
+                <li>Specific areas to discuss in the interview</li>
+              </ul>
+            </article>
+          </div>
+        </div>
+      </section>
+
+      <section class="section" id="what-you-receive" aria-labelledby="report-title">
+        <div class="container">
+          <div class="section-header">
+            <div class="section-title-wrap">
+              <p class="eyebrow">What you receive</p>
+              <h2 id="report-title">A process brief, not a scorecard</h2>
+            </div>
+            <p class="section-intro">
+              Inside the Build describes what happened. It does not rank, grade, or make a hiring
+              recommendation.
+            </p>
+          </div>
+
+          <div class="report-actions">
+            <a class="button button-primary" href="#sample-report">Read an example report</a>
+          </div>
+
+          <div class="report-preview" id="sample-report" aria-label="Sample report contents">
+            <article class="report-item">
+              <span class="report-index">01</span>
+              <h3>Summary</h3>
+              <p>A concise account of what was built and how the work progressed.</p>
+            </article>
+            <article class="report-item">
+              <span class="report-index">02</span>
+              <h3>Follow-up questions</h3>
+              <p>
+                Questions grounded in decisions, corrections, and tradeoffs from this candidate’s
+                actual work.
+              </p>
+            </article>
+            <article class="report-item">
+              <span class="report-index">03</span>
+              <h3>Workthrough</h3>
+              <p>
+                A readable reconstruction of how the implementation developed across the
+                candidate’s sessions.
+              </p>
+            </article>
+            <article class="report-item">
+              <span class="report-index">04</span>
+              <h3>Receipts</h3>
+              <p>Source-linked excerpts supporting every non-obvious claim in the report.</p>
+            </article>
+          </div>
+        </div>
+      </section>
+
+      <section class="section" id="how-it-works" aria-labelledby="how-title">
+        <div class="container">
+          <div class="section-header">
+            <div class="section-title-wrap">
+              <p class="eyebrow">How it works</p>
+              <h2 id="how-title">Add it to the take-home you already use</h2>
+            </div>
+          </div>
+
+          <div class="steps-grid">
+            <article class="step-card">
+              <span class="step-number">01</span>
+              <h3>The candidate completes the assignment</h3>
+              <p>
+                They work normally with Claude Code or Codex. No recording software or special
+                development environment is required.
+              </p>
+            </article>
+            <article class="step-card">
+              <span class="step-number">02</span>
+              <h3>They generate their report locally</h3>
+              <p>
+                After finishing, the candidate runs Inside the Build from the assignment
+                repository.
+              </p>
+            </article>
+            <article class="step-card">
+              <span class="step-number">03</span>
+              <h3>Inside the Build reconstructs the process</h3>
+              <p>
+                It finds the relevant sessions and creates instructions for a factual,
+                source-grounded process brief.
+              </p>
+            </article>
+            <article class="step-card">
+              <span class="step-number">04</span>
+              <h3>The candidate submits the report</h3>
+              <p>
+                The hiring team reads it alongside the code and uses its tailored questions in the
+                next conversation.
+              </p>
+            </article>
+          </div>
+        </div>
+      </section>
+
+      <section class="section" id="trust" aria-labelledby="trust-title">
+        <div class="container">
+          <div class="section-header">
+            <div class="section-title-wrap">
+              <p class="eyebrow">Trust</p>
+              <h2 id="trust-title">Designed to inform a conversation—not surveil a candidate</h2>
+            </div>
+          </div>
+
+          <div class="trust-grid">
+            <article class="trust-item">
+              <span class="trust-marker" aria-hidden="true"></span>
+              <h3>Candidate-controlled</h3>
+              <p>The candidate generates the report and decides whether to submit it.</p>
+            </article>
+            <article class="trust-item">
+              <span class="trust-marker" aria-hidden="true"></span>
+              <h3>Local by design</h3>
+              <p>
+                No server, database, account, or upload. Processing happens on the candidate’s
+                machine.
+              </p>
+            </article>
+            <article class="trust-item">
+              <span class="trust-marker" aria-hidden="true"></span>
+              <h3>Bounded to the project</h3>
+              <p>
+                Inside the Build searches for sessions associated with the take-home
+                repository—not unrelated work.
+              </p>
+            </article>
+            <article class="trust-item">
+              <span class="trust-marker" aria-hidden="true"></span>
+              <h3>Descriptive, never evaluative</h3>
+              <p>
+                The report is explicitly prohibited from scoring the candidate or making claims
+                about their competence.
+              </p>
+            </article>
+            <article class="trust-item">
+              <span class="trust-marker" aria-hidden="true"></span>
+              <h3>Open source</h3>
+              <p>
+                Candidates and hiring teams can inspect exactly what is read, excluded, and
+                produced.
+              </p>
+            </article>
+          </div>
+        </div>
+      </section>
+
+      <section class="section limitations" id="limitations" aria-labelledby="limitations-title">
+        <div class="container">
+          <div class="limitations-panel">
+            <div>
+              <p class="eyebrow">Limitations</p>
+              <h2 id="limitations-title">One project is context, not a complete picture</h2>
+            </div>
+            <div class="limitations-copy">
+              <p>
+                Inside the Build provides a grounded view of how someone approached one assignment
+                with supported tools. It does not prove authorship, detect cheating, measure
+                intelligence, or replace a technical conversation.
+              </p>
+              <p>That conversation is the point: the report helps you have a better one.</p>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section class="final-cta" aria-labelledby="cta-title">
+        <div class="container">
+          <h2 id="cta-title">Make the process part of the work sample</h2>
+          <p>
+            Add Inside the Build to your next engineering take-home and understand more than the
+            final diff.
+          </p>
+          <div class="button-row">
+            <a
+              class="button button-primary"
+              href="https://github.com/GoldenHCH/takehome-sessions"
+              target="_blank"
+              rel="noopener"
+              >Get started on GitHub</a
+            >
+            <a class="button" href="#sample-report">View the sample report</a>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <footer class="site-footer">
+      <div class="container footer-inner">
+        <a class="brand" href="#top" aria-label="Inside the Build, back to top">
+          <span class="brand-mark" aria-hidden="true">
+            <span></span><span></span><span></span><span></span>
+          </span>
+          <span>Inside the Build</span>
+        </a>
+        <span class="footer-note">Open source · Local-first</span>
+        <nav class="footer-links" aria-label="Footer navigation">
+          <a href="#how-it-works">How it works</a>
+          <a href="#sample-report">Sample report</a>
+          <a href="#trust">Trust</a>
+          <a
+            href="https://github.com/GoldenHCH/takehome-sessions"
+            target="_blank"
+            rel="noopener"
+            >GitHub</a
+          >
+        </nav>
+      </div>
+    </footer>
+  </body>
+</html>

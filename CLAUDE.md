@@ -1,4 +1,4 @@
-# takehome-sessions
+# inside-the-build
 
 A plugin a candidate runs after finishing a take-home. Reads the Claude Code / Codex
 sessions they produced while working, and emits a markdown process artifact they submit

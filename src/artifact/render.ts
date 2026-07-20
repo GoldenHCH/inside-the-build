@@ -5,6 +5,7 @@ import {
   footerInstructions,
   NO_SESSIONS_INSTRUCTIONS,
   nothingToDescribeInstructions,
+  outputInstructions,
 } from "./prompt.js";
 
 export interface FormatOptions {
@@ -69,9 +70,17 @@ export function renderSessionData(summary: ExtractSummary, opts: FormatOptions =
  *
  * The footer instruction sits before the session data, not after it: the data runs to
  * ~20k lines on a real project, and a requirement buried past that is a requirement the
- * writing agent will skip.
+ * writing agent will skip. The save-to-file instruction (`outputInstructions`) sits there
+ * for the same reason — it's what turns a printed reply into an artifact on disk.
+ *
+ * `fileName` is only used on the success path; the two "nothing to describe" branches must
+ * NOT tell the agent to save anything, since they already tell it not to fabricate a report.
  */
-export function renderArtifactPrompt(summary: ExtractSummary, ctx: FooterContext): string {
+export function renderArtifactPrompt(
+  summary: ExtractSummary,
+  ctx: FooterContext,
+  fileName: string,
+): string {
   const withEvents = summary.sessions.filter((s) => s.events.length > 0);
   if (withEvents.length === 0) {
     if (summary.sessions.length === 0) return NO_SESSIONS_INSTRUCTIONS;
@@ -87,5 +96,5 @@ export function renderArtifactPrompt(summary: ExtractSummary, ctx: FooterContext
   }
 
   const footer = footerInstructions(renderFooter(summary, ctx));
-  return `${ARTIFACT_INSTRUCTIONS}\n${footer}\n## Session data\n\n${renderSessionData(summary)}\n`;
+  return `${ARTIFACT_INSTRUCTIONS}\n${outputInstructions(fileName)}\n${footer}\n## Session data\n\n${renderSessionData(summary)}\n`;
 }

@@ -229,7 +229,7 @@ describe("renderArtifactPrompt + footer", () => {
   const s = summary([extract({ toolVersion: "2.1.209", lastActivity: "2026-07-16T21:00:00Z" }, { sessionId: "x" })]);
 
   test("the prompt tells the agent to reproduce the footer verbatim", () => {
-    const rendered = renderArtifactPrompt(s, CTX);
+    const rendered = renderArtifactPrompt(s, CTX, "demo-inside-the-build.md");
     expect(rendered).toContain("## Required footer");
     expect(rendered).toContain("takehome-sessions 9.9.9");
     expect(rendered).toContain("character for character");
@@ -237,7 +237,7 @@ describe("renderArtifactPrompt + footer", () => {
 
   /** ~20k lines of session data follow; a requirement placed after them is one that's skipped. */
   test("the footer requirement comes before the session data, not after it", () => {
-    const rendered = renderArtifactPrompt(s, CTX);
+    const rendered = renderArtifactPrompt(s, CTX, "demo-inside-the-build.md");
     expect(rendered.indexOf("## Required footer")).toBeLessThan(rendered.indexOf("## Session data"));
   });
 });

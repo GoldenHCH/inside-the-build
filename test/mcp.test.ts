@@ -186,6 +186,9 @@ describe("MCP server — submit_takehome (real protocol, InMemoryTransport)", ()
     expect(rendered).toContain("Take-home process artifact"); // the real instructions, not a stub
     expect(rendered).toContain("prior-work"); // surviving session's data is present
     expect(rendered).not.toContain("self-session"); // the invoking session was excluded
+    // The artifact is named after the take-home's repo/folder and told to be saved to disk.
+    expect(rendered).toContain("## Where to save this document");
+    expect(rendered).toContain("take-home-inside-the-build.md");
   });
 
   /**
