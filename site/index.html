@@ -143,13 +143,13 @@
 <section class="w-full flex flex-col items-center text-center py-xl gap-lg mt-xl">
 <h1 class="font-headline-xl text-headline-xl text-on-background max-w-3xl">Show your work, automatically</h1>
 <p class="font-body-lg text-body-lg text-on-surface-variant max-w-2xl">Turn your AI coding session history into a submittable process artifact. Runs locally. Nothing leaves your machine.</p>
-<div id="install" class="tech-bg tech-border rounded-lg p-sm flex items-center gap-md mt-md w-full max-w-md hover-lift">
-<span class="font-code-block text-code-block text-primary-fixed w-full text-left pl-sm overflow-x-auto whitespace-nowrap">npx takehome-sessions ./my-project</span>
+<div id="install" class="tech-bg tech-border rounded-lg p-sm flex items-center gap-md mt-md w-full max-w-xl hover-lift">
+<span class="font-code-block text-code-block text-primary-fixed w-full text-left pl-sm overflow-x-auto whitespace-nowrap">npx github:GoldenHCH/takehome-sessions ./my-project</span>
 <button id="copy-command-btn" aria-label="Copy to clipboard" class="text-on-surface-variant hover:text-on-surface p-xs flex items-center justify-center">
 <span id="copy-icon" class="material-symbols-outlined text-[18px]">content_copy</span>
 </button>
 </div>
-<div class="flex flex-col sm:flex-row gap-md mt-sm w-full max-w-md justify-center">
+<div class="flex flex-col sm:flex-row gap-md mt-sm w-full max-w-xl justify-center">
 <a class="bg-primary-container text-on-primary-fixed font-label-sm text-label-sm px-lg py-md rounded text-center hover:bg-primary transition-colors flex-1" href="https://github.com/GoldenHCH/takehome-sessions" target="_blank" rel="noopener">View on GitHub</a>
 <!-- TODO: replace with real Discord invite once the server exists -->
 <a class="bg-transparent border border-outline-variant text-on-surface font-label-sm text-label-sm px-lg py-md rounded text-center hover:bg-surface-container-highest transition-colors flex-1" href="https://discord.gg/TODO-REPLACE" target="_blank" rel="noopener">Join Discord</a>
@@ -244,7 +244,7 @@
       (function () {
         var btn = document.getElementById('copy-command-btn');
         var icon = document.getElementById('copy-icon');
-        var command = 'npx takehome-sessions ./my-project';
+        var command = 'npx github:GoldenHCH/takehome-sessions ./my-project';
         function fallbackCopy(text) {
           var textarea = document.createElement('textarea');
           textarea.value = text;

@@ -15,6 +15,7 @@
   ],
   "scripts": {
     "build": "tsc",
+    "prepare": "tsc",
     "test": "bun test",
     "dev": "bun run src/cli.ts",
     "smoke": "npm run build && node dist/cli.js",
