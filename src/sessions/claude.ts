@@ -16,14 +16,14 @@ export function claudeProjectsDir(): string {
  * Claude Code encodes the cwd by collapsing `/`, ` ` and `-` all into `-`, which is
  * lossy and not reversible. Verified on real data:
  *
- *   -Users-goldenhuang-Desktop-AI-LMS  →  /Users/goldenhuang/Desktop/AI LMS
+ *   -Users-example-Projects-Sample-Project  →  /Users/example/Projects/Sample Project
  *
- * That one directory name is equally consistent with `/Users/…/AI-LMS` and
- * `/Users/…/AI/LMS`. The `cwd` recorded inside the session is the only ground truth.
+ * That one directory name is equally consistent with `/Users/…/Sample-Project` and
+ * `/Users/…/Sample/Project`. The `cwd` recorded inside the session is the only ground truth.
  *
  * That encoding is also why one project spans several directories: worktrees live at
  * `<repo>/.claude/worktrees/<name>` and each gets its own dir. A real project on this
- * machine spans 3 dirs / 12 sessions, so reading only the obvious directory returns 9
+ * test corpus spans 3 dirs / 12 sessions, so reading only the obvious directory returns 9
  * of 12 with no error — the exact silent-partial failure this module exists to prevent.
  */
 export function findClaudeSessions(

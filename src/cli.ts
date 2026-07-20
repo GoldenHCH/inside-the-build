@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 import path from "node:path";
 import { footerContext } from "./artifact/footer.js";
+import { artifactFileName } from "./artifact/prompt.js";
 import { formatEvent, renderArtifactPrompt } from "./artifact/render.js";
 import { describeError, detectUnparseableSessions } from "./errors.js";
 import { extractSessions } from "./extract/index.js";
@@ -52,7 +53,8 @@ function main(): number {
   // hard-stopping on unparseable sessions (D3): the footer discloses what was skipped.
   if (showPrompt) {
     const promptExtraction = extractSessions(sessions);
-    const rendered = renderArtifactPrompt(promptExtraction, footerContext());
+    const fileName = artifactFileName(path.basename(project.mainRoot));
+    const rendered = renderArtifactPrompt(promptExtraction, footerContext(), fileName);
     console.log(json ? JSON.stringify({ prompt: rendered }, null, 2) : rendered);
     return 0;
   }

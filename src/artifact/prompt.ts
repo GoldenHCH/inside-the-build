@@ -12,8 +12,9 @@
 export const ARTIFACT_INSTRUCTIONS = `# Take-home process artifact — instructions
 
 You are writing a markdown document describing how this candidate worked through
-their take-home assignment, grounded entirely in the session data below. The hiring
-team will read it alongside the candidate's submitted code.
+their take-home assignment, grounded entirely in the session data below, and saving it
+to a file on disk (see "Where to save this document" below). The hiring team will read
+that file alongside the candidate's submitted code.
 
 ## What this document is NOT
 
@@ -73,6 +74,49 @@ verbatim from the session data below, character for character. Do not paraphrase
 and present it as a quote. Do not write a quote you can't point to. If you can't find
 real text to quote for a claim, don't make that claim.
 `;
+
+/**
+ * Filename for the saved artifact: the take-home's repo/folder name plus a fixed suffix, so
+ * a reviewer recognizes `<project>-inside-the-build.md` sitting next to the submitted code.
+ *
+ * `repoName` is `path.basename(project.mainRoot)` — a real directory name, which may contain
+ * spaces (`Sample Project`) or other characters awkward in a filename. Slugified to a safe,
+ * readable token (`Sample-Project`) while preserving case, since that name is the whole point of putting it
+ * here. An empty or all-unsafe name falls back to `takehome`, so a valid filename is always
+ * produced rather than a bare `-inside-the-build.md`.
+ */
+export function artifactFileName(repoName: string): string {
+  const slug = repoName
+    .trim()
+    .replace(/[\s/\\]+/g, "-") // whitespace and path separators → hyphen
+    .replace(/[^A-Za-z0-9._-]/g, "") // drop anything else unsafe in a filename
+    .replace(/-+/g, "-") // collapse repeats introduced above
+    .replace(/^[-.]+|[-.]+$/g, ""); // trim leading/trailing separators and dots
+  return `${slug || "takehome"}-inside-the-build.md`;
+}
+
+/**
+ * Where the finished artifact goes — the change that makes this tool emit a file, not just
+ * chat text. The whole architecture is that the candidate's own agent produces the document
+ * and nothing downstream can write it after the fact, so the instruction to SAVE it (rather
+ * than print it) has to travel inside the prompt, exactly the way `footerInstructions` does.
+ *
+ * Kept tool-agnostic on purpose: Claude Code and Codex write files by different means, and
+ * this same prompt is handed to whichever one the candidate used — so it names no specific
+ * tool. `render.ts` injects it before the session data, since a requirement placed after
+ * ~20k lines of data is one the writing agent skips.
+ */
+export function outputInstructions(fileName: string): string {
+  return `## Where to save this document
+
+When the document is complete, SAVE it to disk — do not just print it in your reply. Write
+the full markdown to a file named \`${fileName}\` in the current working directory, using
+whatever file-writing capability you have. If that file already exists, overwrite it.
+
+Once it is written, reply with a single short line confirming the path (for example:
+"Wrote ${fileName}"). Do not paste the document back into the conversation — the file is the
+deliverable, and it can run to many thousands of lines.`;
+}
 
 /**
  * The instruction that carries T10's diagnostic footer into the finished artifact.

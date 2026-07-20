@@ -1,0 +1,36 @@
+name: Feature proposal
+description: Propose a focused capability grounded in a real workflow need.
+title: "[Feature]: "
+labels: ["enhancement", "needs-triage"]
+body:
+  - type: markdown
+    attributes:
+      value: The beta roadmap is maintainer-led and prioritized by design-partner evidence.
+  - type: textarea
+    id: problem
+    attributes:
+      label: Problem to solve
+      description: Describe the workflow pain without identifying an employer or candidate.
+    validations:
+      required: true
+  - type: textarea
+    id: evidence
+    attributes:
+      label: Evidence and urgency
+      description: Who encounters it, how often, and what happens today?
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposed behavior
+    validations:
+      required: true
+  - type: textarea
+    id: data
+    attributes:
+      label: Data-flow impact
+      description: State whether the proposal reads, extracts, writes, retains, or transmits any additional data.
+    validations:
+      required: true
+

@@ -2,3 +2,6 @@ node_modules/
 dist/
 *.tsbuildinfo
 .DS_Store
+
+# Local visual explorations; the deployable landing page lives in site/.
+/landing page design/

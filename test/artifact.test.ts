@@ -1,11 +1,18 @@
 import { describe, expect, test } from "bun:test";
 import { formatEvent, formatSession, renderArtifactPrompt, renderSessionData } from "../src/artifact/render.js";
-import { ARTIFACT_INSTRUCTIONS, NO_SESSIONS_INSTRUCTIONS } from "../src/artifact/prompt.js";
+import {
+  ARTIFACT_INSTRUCTIONS,
+  artifactFileName,
+  NO_SESSIONS_INSTRUCTIONS,
+} from "../src/artifact/prompt.js";
 import type { ExtractEvent, ExtractSummary, SessionExtract } from "../src/extract/index.js";
 import type { SessionRef } from "../src/sessions/types.js";
 
 /** Pinned so the rendered prompt is a pure function of its inputs in tests. */
 const CTX = { pluginVersion: "9.9.9", generatedAt: "2026-07-17T00:00:00Z" };
+
+/** The artifact filename `renderArtifactPrompt` now requires — a fixed value in tests. */
+const FILE = "demo-inside-the-build.md";
 
 function session(overrides: Partial<SessionRef> = {}): SessionRef {
   return {
@@ -46,6 +53,18 @@ describe("ARTIFACT_INSTRUCTIONS", () => {
 
   test("carries the grounding rule", () => {
     expect(ARTIFACT_INSTRUCTIONS.toLowerCase()).toContain("verbatim");
+  });
+});
+
+describe("artifactFileName", () => {
+  test("derives <repo>-inside-the-build.md, slugifying spaces in the repo name", () => {
+    expect(artifactFileName("Sample Project")).toBe("Sample-Project-inside-the-build.md");
+    expect(artifactFileName("my-repo")).toBe("my-repo-inside-the-build.md");
+  });
+
+  test("falls back to 'takehome' when the repo name is empty or all-unsafe", () => {
+    expect(artifactFileName("")).toBe("takehome-inside-the-build.md");
+    expect(artifactFileName("@@@")).toBe("takehome-inside-the-build.md");
   });
 });
 
@@ -114,14 +133,35 @@ describe("renderArtifactPrompt", () => {
     const s = extract([{ tool: "claude-code", sessionId: "x", seq: 0, kind: "prompt", text: "hello" }], {
       sessionId: "x",
     });
-    const rendered = renderArtifactPrompt(summary([s]), CTX);
+    const rendered = renderArtifactPrompt(summary([s]), CTX, FILE);
     expect(rendered).toContain(ARTIFACT_INSTRUCTIONS.trim());
     expect(rendered.indexOf("Take-home process artifact")).toBeLessThan(rendered.indexOf("## Session data"));
     expect(rendered.indexOf("## Session data")).toBeLessThan(rendered.indexOf("Session: claude-code / x"));
   });
 
+  test("success prompt tells the agent to save to the named file, before the session data", () => {
+    const s = extract([{ tool: "claude-code", sessionId: "x", seq: 0, kind: "prompt", text: "hello" }], {
+      sessionId: "x",
+    });
+    const rendered = renderArtifactPrompt(summary([s]), CTX, "myrepo-inside-the-build.md");
+    expect(rendered).toContain("## Where to save this document");
+    expect(rendered).toContain("myrepo-inside-the-build.md");
+    // The save instruction has to land before ~20k lines of session data, or it gets skipped.
+    expect(rendered.indexOf("## Where to save this document")).toBeLessThan(rendered.indexOf("## Session data"));
+  });
+
+  test("the no-signal branches never tell the agent to save a file", () => {
+    const noSessions = renderArtifactPrompt(summary([]), CTX, FILE);
+    const nothingToDescribe = renderArtifactPrompt(summary([extract([], { sessionId: "a" })]), CTX, FILE);
+    for (const rendered of [noSessions, nothingToDescribe]) {
+      expect(rendered).not.toContain("## Where to save this document");
+      // ...and they still tell the agent not to fabricate one instead.
+      expect(rendered).toContain("Do not write a process artifact and do not invent one");
+    }
+  });
+
   test("empty extraction (no sessions): the no-fabrication instructions, verbatim, nothing else", () => {
-    expect(renderArtifactPrompt(summary([]), CTX)).toBe(NO_SESSIONS_INSTRUCTIONS);
+    expect(renderArtifactPrompt(summary([]), CTX, FILE)).toBe(NO_SESSIONS_INSTRUCTIONS);
   });
 
   /**
@@ -132,7 +172,7 @@ describe("renderArtifactPrompt", () => {
    */
   test("sessions present but zero events each is NOT the no-sessions path", () => {
     const empty = extract([], { sessionId: "a" });
-    const rendered = renderArtifactPrompt(summary([empty]), CTX);
+    const rendered = renderArtifactPrompt(summary([empty]), CTX, FILE);
     expect(rendered).not.toBe(NO_SESSIONS_INSTRUCTIONS);
     expect(rendered).toContain("sessions found, nothing to describe");
     expect(rendered).toContain("Do not write a process artifact and do not invent one");
@@ -140,7 +180,7 @@ describe("renderArtifactPrompt", () => {
 
   test("an unparseable session is named as a tool fault, not as the candidate's doing", () => {
     const drift = { ...extract([], { sessionId: "a" }), recordCount: 0 };
-    const rendered = renderArtifactPrompt(summary([drift]), CTX);
+    const rendered = renderArtifactPrompt(summary([drift]), CTX, FILE);
     expect(rendered).toContain("could not be parsed at all");
     expect(rendered).toContain("NOT evidence the candidate did no work");
   });
@@ -148,7 +188,7 @@ describe("renderArtifactPrompt", () => {
   /** A session that parsed fine but held no signal was read fine — don't claim otherwise. */
   test("a no-signal session is described as parsed-but-empty, not unreadable", () => {
     const quiet = { ...extract([], { sessionId: "a" }), recordCount: 12 };
-    const rendered = renderArtifactPrompt(summary([quiet]), CTX);
+    const rendered = renderArtifactPrompt(summary([quiet]), CTX, FILE);
     expect(rendered).toContain("parsed cleanly but contained no prompts");
     expect(rendered).not.toContain("could not be parsed at all");
   });
@@ -168,7 +208,7 @@ describe("renderArtifactPrompt", () => {
       ],
       { sessionId: "c" },
     );
-    const rendered = renderArtifactPrompt(summary([s]), CTX);
+    const rendered = renderArtifactPrompt(summary([s]), CTX, FILE);
     expect(rendered).toContain(longReply); // full text, not truncated — a citation needs to match verbatim
     expect(rendered).toContain("No, that's wrong — use approach B instead.");
     expect(rendered.indexOf(longReply)).toBeLessThan(

@@ -1,0 +1,9 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Usage questions and design-partner feedback
+    url: https://discord.gg/2uyJqU9HD
+    about: Ask for setup help or discuss hiring workflows without posting candidate data.
+  - name: Report a vulnerability privately
+    url: https://github.com/GoldenHCH/inside-the-build/security/advisories/new
+    about: Do not disclose vulnerabilities or sensitive information in a public issue.
+

@@ -38,8 +38,8 @@ function canonical(p: string): string {
  * `git worktree list --porcelain -z` emits NUL-separated attribute lines, with an empty
  * attribute (a bare `\0`) between records:
  *
- *   worktree /Users/me/Desktop/AI LMS\0HEAD 0939…\0branch refs/heads/Golden\0\0
- *   worktree /Users/me/Desktop/AI LMS/.claude/worktrees/canvas-…\0HEAD 98ac…\0detached\0\0
+ *   worktree /Users/example/Projects/Sample Project\0HEAD 0939…\0branch refs/heads/main\0\0
+ *   worktree /Users/example/Projects/Sample Project/.claude/worktrees/demo-…\0HEAD 98ac…\0detached\0\0
  *
  * `-z`, not the newline form, on purpose — and this is a security boundary, not a style
  * choice. git prints worktree paths verbatim, so a directory whose *name* contains

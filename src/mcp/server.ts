@@ -1,6 +1,8 @@
+import path from "node:path";
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import type { CallToolResult, GetPromptResult } from "@modelcontextprotocol/sdk/types.js";
 import { footerContext } from "../artifact/footer.js";
+import { artifactFileName } from "../artifact/prompt.js";
 import { renderArtifactPrompt } from "../artifact/render.js";
 import { describeError } from "../errors.js";
 import { extractSessions } from "../extract/index.js";
@@ -13,8 +15,10 @@ const DESCRIPTION =
   "Reads the Claude Code / Codex sessions recorded while working on this " +
   "take-home and returns instructions plus the underlying session data for " +
   "writing the candidate's process artifact — never file contents or tool " +
-  "output. Run this from a FRESH session, as the very first thing in it, right " +
-  "after finishing the take-home.";
+  "output. The instructions direct you to SAVE the artifact as a markdown file " +
+  "(<project>-inside-the-build.md) in the project directory, not just print it. " +
+  "Run this from a FRESH session, as the very first thing in it, right after " +
+  "finishing the take-home.";
 
 /**
  * Directory overrides, threaded through to `findSessions` — same seam T3 already uses
@@ -48,6 +52,11 @@ async function runSubmission(opts: ServerOptions): Promise<{ isError: boolean; t
   const sessions = excludeSelf(found.sessions, freshness.self);
   const extraction = extractSessions(sessions);
 
+  // Name the artifact after the take-home's own repo/folder, so the file the agent writes
+  // reads as `<project>-inside-the-build.md` next to the submitted code. mainRoot is the
+  // resolved main worktree even when invoked from a linked one (see resolve.ts).
+  const fileName = artifactFileName(path.basename(found.project.mainRoot));
+
   // Proceed, but flag what was skipped (D3, 2026-07-17). This used to hard-stop the
   // whole call if any session failed to parse — Issue 10's "never silently partial."
   // T10's footer now reports "N read, M skipped (M unparseable)" on every artifact, so a
@@ -58,7 +67,7 @@ async function runSubmission(opts: ServerOptions): Promise<{ isError: boolean; t
   //
   // Not silently partial, either: `renderArtifactPrompt` has a distinct branch for
   // "sessions found, none readable" so total drift can never read as "did no work".
-  return { isError: false, text: renderArtifactPrompt(extraction, footerContext()) };
+  return { isError: false, text: renderArtifactPrompt(extraction, footerContext(), fileName) };
 }
 
 /**
@@ -77,7 +86,7 @@ async function runSubmission(opts: ServerOptions): Promise<{ isError: boolean; t
  * entry point; nothing about the Tool path changes for callers that still prefer it.
  */
 export function createServer(opts: ServerOptions = {}): McpServer {
-  const server = new McpServer({ name: "takehome-submit", version: "0.1.0" });
+  const server = new McpServer({ name: "inside-the-build", version: "0.1.0-beta.1" });
 
   server.registerTool(
     TOOL_NAME,

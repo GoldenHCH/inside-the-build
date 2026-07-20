@@ -158,7 +158,7 @@ describe("renderFooter", () => {
 
   test("carries every field T10 asks for", () => {
     const f = renderFooter(full, CTX);
-    expect(f).toContain("takehome-sessions 9.9.9"); // plugin version
+    expect(f).toContain("Inside the Build 9.9.9"); // plugin version
     expect(f).toContain("2026-07-17T00:00:00Z"); // generated at
     expect(f).toContain("claude-code 2.1.209"); // per-tool version
     expect(f).toContain("codex 0.143.0");
@@ -229,15 +229,15 @@ describe("renderArtifactPrompt + footer", () => {
   const s = summary([extract({ toolVersion: "2.1.209", lastActivity: "2026-07-16T21:00:00Z" }, { sessionId: "x" })]);
 
   test("the prompt tells the agent to reproduce the footer verbatim", () => {
-    const rendered = renderArtifactPrompt(s, CTX);
+    const rendered = renderArtifactPrompt(s, CTX, "demo-inside-the-build.md");
     expect(rendered).toContain("## Required footer");
-    expect(rendered).toContain("takehome-sessions 9.9.9");
+    expect(rendered).toContain("Inside the Build 9.9.9");
     expect(rendered).toContain("character for character");
   });
 
   /** ~20k lines of session data follow; a requirement placed after them is one that's skipped. */
   test("the footer requirement comes before the session data, not after it", () => {
-    const rendered = renderArtifactPrompt(s, CTX);
+    const rendered = renderArtifactPrompt(s, CTX, "demo-inside-the-build.md");
     expect(rendered.indexOf("## Required footer")).toBeLessThan(rendered.indexOf("## Session data"));
   });
 });
