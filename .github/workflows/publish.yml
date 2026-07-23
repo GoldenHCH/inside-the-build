@@ -22,6 +22,8 @@ jobs:
       - uses: oven-sh/setup-bun@v2
         with:
           bun-version: 1.3.14
+      - name: Install current npm CLI
+        run: npm install --global npm@latest
       - run: bun install --frozen-lockfile
       - run: bun run check:release
       - run: bun run smoke:packed
@@ -30,4 +32,8 @@ jobs:
         env:
           RELEASE_TAG: ${{ github.event.release.tag_name }}
         run: test "$RELEASE_TAG" = "v$(node -p "require('./package.json').version")"
-      - run: npm publish --tag beta --provenance
+      - name: Publish npm beta
+        run: npm publish --tag beta --provenance --access public
+        env:
+          # Bootstrap only: remove after npm trusted publishing is configured.
+          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
