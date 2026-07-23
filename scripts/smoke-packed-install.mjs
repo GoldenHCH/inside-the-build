@@ -6,6 +6,7 @@ import os from "node:os";
 import path from "node:path";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { StdioClientTransport } from "@modelcontextprotocol/sdk/client/stdio.js";
+import { selectNpmPackManifest } from "./npm-pack-manifest.mjs";
 
 const root = process.cwd();
 const temp = mkdtempSync(path.join(os.tmpdir(), "inside-the-build-packed-"));
@@ -14,14 +15,13 @@ const project = path.join(temp, "project");
 mkdirSync(project);
 
 try {
-  const packed = JSON.parse(
-    execFileSync(
-      "npm",
-      ["pack", "--json", "--ignore-scripts", "--pack-destination", temp, "--cache", cache],
-      { cwd: root, encoding: "utf8", stdio: ["ignore", "pipe", "inherit"] },
-    ),
-  )[0];
-  if (!packed) throw new Error("npm pack did not produce an archive");
+  const output = execFileSync(
+    "npm",
+    ["pack", "--json", "--ignore-scripts", "--pack-destination", temp, "--cache", cache],
+    { cwd: root, encoding: "utf8", stdio: ["ignore", "pipe", "inherit"] },
+  );
+  const packed = selectNpmPackManifest(JSON.parse(output));
+  if (!packed) throw new Error("npm pack returned no valid archive manifest");
 
   writeFileSync(path.join(project, "package.json"), '{"name":"packed-smoke","private":true}\n');
   execFileSync(
