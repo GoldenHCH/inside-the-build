@@ -12,8 +12,20 @@ try {
     ["pack", "--dry-run", "--json", "--ignore-scripts", "--cache", cache],
     { encoding: "utf8", stdio: ["ignore", "pipe", "inherit"] },
   );
-  const [manifest] = JSON.parse(output);
-  if (!manifest) throw new Error("npm pack returned no package manifest");
+  const parsed = JSON.parse(output);
+  const candidates = Array.isArray(parsed)
+    ? parsed
+    : parsed && typeof parsed === "object" && Array.isArray(parsed.files)
+      ? [parsed]
+      : parsed && typeof parsed === "object"
+        ? Object.values(parsed)
+        : [];
+  const manifest = candidates.find(
+    (candidate) => candidate && typeof candidate === "object" && Array.isArray(candidate.files),
+  );
+  if (!manifest) {
+    throw new Error("npm pack returned no valid package manifest");
+  }
 
   const files = new Set(manifest.files.map((entry) => entry.path));
   const required = [
@@ -43,4 +55,3 @@ try {
 } finally {
   rmSync(cache, { recursive: true, force: true });
 }
-
