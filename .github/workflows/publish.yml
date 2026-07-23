@@ -34,6 +34,3 @@ jobs:
         run: test "$RELEASE_TAG" = "v$(node -p "require('./package.json').version")"
       - name: Publish npm beta
         run: npm publish --tag beta --provenance --access public
-        env:
-          # Bootstrap only: remove after npm trusted publishing is configured.
-          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
